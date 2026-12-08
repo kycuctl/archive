@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뇌졸중 위험 감지 실습</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분하고 임상적인 응급 실습 — 짧은 문장, 분명한 판정
+   IDEA: 응급 관찰 기록지 + 대화창. 학습자가 묻고, 환자가 반응하고, 기록지가 채워진다
+   PICTURE: 환자 일러스트(얼굴·팔·시선이 검사에 따라 변함)와 대화창이 첫 화면
+   COLOUR and TYPE: 강의 브랜드 자주색(dominant), 확인 초록(support), 119 빨강(accent) / Noto Sans KR
+   LAYOUT: 상단 사례 선택 → 좌 관찰창·기록지, 우 대화 → 결과 리포트 → 핵심 정리 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f1ef,#151116);--panel:light-dark(#ffffff,#211a23);--ink:light-dark(#1d1520,#f2ecf0);
+--mute:light-dark(#6f6470,#a99eaa);--line:light-dark(#e4dcdf,#3a2f3c);
+--plum:light-dark(#7c1d4f,#d0679c);--plumbg:light-dark(#7c1d4f,#4a1530);--plumsoft:light-dark(#f6e8ef,#2e1a26);
+--green:light-dark(#178a43,#4cc77a);--greensoft:light-dark(#e5f5ea,#183224);
+--red:light-dark(#cf2236,#ff5d6e);--redsoft:light-dark(#fdeaec,#3a1b20);
+--skin:light-dark(#f4cfb5,#e7b996);--hair:#2b2026;--shirt:light-dark(#4d5560,#5d6672)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--plumbg);color:#fff}
+header .wrap{display:grid;gap:18px}
+.crumb{font-size:14px;opacity:.8;margin:0}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.1;margin:0;text-wrap:balance;font-weight:900}
+.lede{margin:0;max-width:62ch;opacity:.92}
+.cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.case{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.22);border-radius:14px;padding:12px 14px;text-align:left;color:#fff;min-height:44px}
+.case b{display:block;font-size:16px}
+.case span{font-size:13px;opacity:.85}
+.case[aria-pressed=true]{background:#fff;color:#2a1020;border-color:#fff}
+.case[aria-pressed=true] span{opacity:.75}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px;background:#3fd17a;color:#08301a;margin-bottom:4px}
+.tag.add{background:rgba(255,255,255,.25);color:#fff}
+.case[aria-pressed=true] .tag.add{background:var(--plumsoft);color:var(--plum)}
+main .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.scene{padding:18px 20px;border-bottom:1px solid var(--line)}
+.scene h2{font-size:20px;margin:0 0 4px}
+.scene p{margin:0;color:var(--mute);font-size:15px}
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:16px 20px;align-items:center}
+.stage svg{width:150px;height:150px;display:block}
+.stage .who b{display:block;font-size:17px}
+.stage .who span{font-size:14px;color:var(--mute)}
+.mood{margin-top:8px;font-size:14px;padding:6px 10px;border-radius:10px;background:var(--plumsoft);color:var(--plum)}
+table.rec{width:100%;border-collapse:collapse;font-size:15px}
+.rec th,.rec td{padding:10px 12px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.rec th{font-weight:700;white-space:nowrap;width:1%}
+.rec th small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.st{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;margin-right:6px;white-space:nowrap}
+.st.no{background:var(--line);color:var(--mute)}
+.st.ok{background:var(--greensoft);color:var(--green)}
+.st.bad{background:var(--redsoft);color:var(--red)}
+.st.info{background:var(--plumsoft);color:var(--plum)}
+.rec td span.f{color:var(--ink)}
+.rechead{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 8px;gap:10px}
+.rechead h3{margin:0;font-size:16px}
+.rechead span{font-size:13px;color:var(--mute)}
+.chat{display:flex;flex-direction:column;height:min(78vh,760px);min-height:520px}
+.chattop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chattop b{font-size:16px}
+.mode[hidden]{display:none}.mode{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.switch{width:46px;height:26px;border-radius:99px;border:0;background:var(--line);position:relative;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch[aria-checked=true]{background:var(--plum)}
+.switch[aria-checked=true]::after{left:23px}
+.log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:16px;font-size:15.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--plum);color:#fff;border-bottom-right-radius:4px}
+:root .msg.me{color:light-dark(#fff,#1b0c14)}
+.msg.pt{align-self:flex-start;background:var(--plumsoft);border-bottom-left-radius:4px}
+.msg.pt .nm{display:block;font-size:13px;font-weight:700;color:var(--plum);margin-bottom:2px}
+.msg.obs{align-self:stretch;max-width:100%;background:transparent;border:1px dashed var(--line);color:var(--mute);font-size:14.5px;border-radius:12px}
+.msg.obs::before{content:"관찰 · ";font-weight:700;color:var(--ink)}
+.msg.sys{align-self:center;font-size:13.5px;color:var(--mute);background:var(--bg);border-radius:99px;padding:5px 14px;text-align:center}
+.typing{align-self:flex-start;color:var(--mute);font-size:14px;padding:4px 6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;border-top:1px solid var(--line);scrollbar-width:thin}
+.chips button{flex:none;border:1.5px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 13px;font-size:14px;min-height:40px}
+.chips button:hover{border-color:var(--plum);color:var(--plum)}
+.chips[hidden]{display:none}
+form.ask{display:flex;gap:8px;padding:10px 16px 6px}
+form.ask input{flex:1;font-size:16px;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);min-height:46px}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;min-height:46px}
+.btn.send{background:var(--plum);color:#fff}
+:root .btn.send{color:light-dark(#fff,#1b0c14)}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 16px 14px}
+.btn.call{background:var(--red);color:#fff}
+.btn.watch{background:transparent;border:1.5px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hintrow{display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:13px;color:var(--mute)}
+.linkish{background:none;border:0;color:var(--plum);font-size:13px;padding:6px 0;text-decoration:underline}
+#report{margin-top:20px}
+#report[hidden]{display:none}
+.rep{padding:22px 24px}
+.rephead{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.score{font-size:clamp(44px,7vw,64px);font-weight:900;line-height:1;color:var(--plum)}
+.score small{font-size:20px;color:var(--mute);font-weight:500}
+.verdict h3{margin:0;font-size:22px;line-height:1.3}
+.verdict p{margin:4px 0 0;color:var(--mute)}
+.rep table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+.rep th,.rep td{padding:10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.rep thead th{font-size:13px;color:var(--mute);font-weight:500;border-top:0}
+.explain{background:var(--plumsoft);border-radius:14px;padding:14px 18px}
+.explain h4{margin:0 0 6px;font-size:16px}
+.explain p{margin:0 0 6px}
+.repbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn.ghost{background:transparent;border:1.5px solid var(--line)}
+.coach{margin-top:14px;font-size:15px;white-space:pre-wrap}
+.sum h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px;line-height:1.2}
+.sum>.wrap>p{color:var(--mute);margin:0 0 18px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.k{padding:16px}
+.k .L{font-size:34px;font-weight:900;color:var(--plum);line-height:1}
+.k .L small{font-size:16px;color:var(--ink);font-weight:700;margin-left:6px}
+.k p{margin:8px 0 0;font-size:15px;color:var(--mute)}
+.k.kr .L{color:var(--green)}
+.sub{font-size:17px;margin:26px 0 10px}
+.alarm{margin-top:18px;background:var(--red);color:#fff;border-radius:16px;padding:18px 22px;font-size:clamp(18px,2.4vw,22px);font-weight:700}
+.alarm small{display:block;font-size:14px;font-weight:400;opacity:.9}
+footer{font-size:13px;color:var(--mute);padding:0 max(5vw,16px) 40px}
+footer .wrap{border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}.chat{height:auto;min-height:0}.log{min-height:340px;max-height:60vh}.cases{grid-template-columns:repeat(2,minmax(0,1fr))}.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stage{grid-template-columns:110px minmax(0,1fr)}.stage svg{width:110px;height:110px}.msg{max-width:92%}.rec th,.rec td{padding:9px 8px}.rep{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="crumb">건양사이버대학교 · 안전대책 · 위험 감지 및 사정 기술 (임효남 교수)</p>
+    <h1>AI 환자와 대화하며 뇌졸중 신호 찾기</h1>
+    <p class="lede">사례를 고르고 환자에게 말을 걸어 보세요. 웃어 보게 하고, 팔을 들게 하고, 따라 말하게 하고, 시선을 확인한 뒤 119 신고 여부를 판단합니다. 기록지는 대화에 따라 자동으로 채워집니다.</p>
+    <div class="cases" id="cases" role="group" aria-label="실습 사례 선택"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section class="card" aria-label="환자 관찰창과 기록지">
+      <div class="scene"><h2 id="sceneTitle"></h2><p id="sceneText"></p></div>
+      <div class="stage">
+        <svg id="pt" viewBox="0 0 200 200" role="img" aria-label="환자 모습"></svg>
+        <div class="who"><b id="ptName"></b><span id="ptMeta"></span><div class="mood" id="ptMood">아직 검사하지 않았습니다</div></div>
+      </div>
+      <div class="rechead"><h3>응급 관찰 기록지</h3><span id="recCount">0 / 5 확인</span></div>
+      <table class="rec"><tbody id="rec"></tbody></table>
+    </section>
+
+    <section class="card chat" aria-label="대화 실습">
+      <div class="chattop">
+        <b>대화창</b>
+        <div class="mode" id="modeBox" hidden>
+          <span id="modeLabel">기본 챗봇</span>
+          <button class="switch" id="aiSwitch" role="switch" aria-checked="false" aria-label="AI 환자 모드"></button>
+          <span>AI 환자</span>
+        </div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="hintrow"><span>질문 예시 (눌러서 보내기)</span><button class="linkish" id="hintToggle" type="button">예시 숨기기</button></div>
+      <div class="chips" id="chips"></div>
+      <form class="ask" id="ask" autocomplete="off">
+        <input id="q" placeholder="환자에게 말하기 (예: 이~ 하고 웃어 보세요)" aria-label="환자에게 할 말">
+        <button class="btn send" type="submit">보내기</button>
+      </form>
+      <div class="decide">
+        <button class="btn call" id="btnCall" type="button">119 신고하기</button>
+        <button class="btn watch" id="btnWatch" type="button">신고 없이 지켜보기</button>
+      </div>
+    </section>
+  </div>
+  <div class="wrap" style="display:block"><section class="card" id="report" hidden aria-live="polite"></section></div>
+</main>
+
+<section class="band sum" aria-label="핵심 정리">
+  <div class="wrap">
+    <h2>핵심 정리: 뇌졸중 자가 진단법</h2>
+    <p>생명을 위협하는 질환은 얼마나 빨리 위험을 감지하고 사정하느냐가 중요합니다.</p>
+    <h3 class="sub">글로벌형 FAST</h3>
+    <div class="grid4">
+      <div class="card k"><div class="L">F<small>Face 얼굴</small></div><p>웃어 보게 한 뒤 입꼬리·볼·눈썹 높이를 봅니다. 한쪽 움직임이 떨어지면 이상 신호.</p></div>
+      <div class="card k"><div class="L">A<small>Arm 팔·다리</small></div><p>한 팔이 밑으로 처지거나 힘을 못 쓰는 쪽이 있으면 의심. 팔다리 힘 빠짐·마비 확인.</p></div>
+      <div class="card k"><div class="L">S<small>Speech 말</small></div><p>반복 발음, 아침 식단 설명하기. 말이 어눌하거나 대화 연결이 어려우면 의심.</p></div>
+      <div class="card k"><div class="L">T<small>Time 시간</small></div><p>단 한 가지라도 증상이 있으면 119. 진단과 응급처치는 1분 1초라도 신속하게.</p></div>
+    </div>
+    <h3 class="sub">한국형 이웃·손·발·시선</h3>
+    <div class="grid4">
+      <div class="card k kr"><div class="L">이웃</div><p>"이~ 하고 웃어 보세요." 양쪽 입꼬리와 볼을 관찰합니다.</p></div>
+      <div class="card k kr"><div class="L">손</div><p>두 팔을 앞으로 뻗고 눈을 감은 채 10초 유지. 한쪽 팔이 떨어지거나 흔들리는지 봅니다.</p></div>
+      <div class="card k kr"><div class="L">발<small>발음</small></div><p>'카카카', '타타타' 반복 발음이나 짧은 문장 따라 하기로 명확성·이해력을 살핍니다.</p></div>
+      <div class="card k kr"><div class="L">시선</div><p>눈을 마주쳤을 때 눈동자가 한쪽으로 치우치거나 한쪽 구석만 보면 신경학적 문제를 의심합니다.</p></div>
+    </div>
+    <div class="alarm">진단법 중 단 한 가지라도 의심되면, 바로 119에 신고하고 병원으로 이송!<small>증상이 잠깐 나타났다 사라진 경우도 마찬가지입니다. 증상이 처음 나타난 시각을 기억해 구급대원에게 알려 주세요.</small></div>
+  </div>
+</section>
+<footer><div class="wrap">강의 「2-14. 심화_위험 감지 및 사정 기술」 내용을 바탕으로 만든 학습용 실습입니다. 사례 속 인물은 가상이며, 실제 응급 상황에서는 이 페이지가 아닌 119의 안내를 따르세요.</div></footer>
+
+<script>
+{
+const CHECKS=[
+ {k:'face',fast:'F',kr:'이웃',label:'얼굴'},
+ {k:'arm',fast:'A',kr:'손',label:'팔·다리'},
+ {k:'speech',fast:'S',kr:'발(발음)',label:'말'},
+ {k:'gaze',fast:'',kr:'시선',label:'시선'},
+ {k:'time',fast:'',kr:'',label:'증상 시작'}
+];
+const CASES=[
+{id:'c1',look:{hair:'#2b2026'},tag:'강의 사례',title:'회의 중 쓰러질 듯한 동료',short:'사무실 · 52세 남성',
+ name:'박 과장',meta:'52세 · 남성 · 같은 팀 동료',
+ scene:'오후 회의 중, 맞은편에 앉은 박 과장이 갑자기 펜을 떨어뜨리고 멍한 표정을 짓습니다. 말을 걸자 대답이 조금 이상합니다.',
+ intro:'어… 괘, 괜차나요… 갑자기 좀… 이상하네.',
+ face:{st:'droop',bad:1,f:'왼쪽 입꼬리·볼 처짐',say:'이이이…',obs:'웃으려 하지만 오른쪽 입꼬리만 올라가고, 왼쪽 입꼬리와 볼은 처진 채 움직이지 않습니다.'},
+ arm:{st:'drift',bad:1,f:'왼팔이 아래로 떨어짐',say:'이…렇게요?',obs:'두 팔을 앞으로 뻗고 눈을 감았습니다. 몇 초 지나자 왼팔이 서서히 아래로 떨어지며 손바닥이 안쪽으로 돌아갑니다.'},
+ speech:{bad:1,f:'발음 어눌, 말이 느림',say:'카…카아…타, 타아타…',obs:'발음이 뭉개지고 말이 느립니다. 단어 사이가 자꾸 끊깁니다.'},
+ gaze:{st:'center',bad:0,f:'정상',say:'네… 보고 이써요.',obs:'눈을 마주치면 두 눈동자가 가운데에서 함께 움직입니다. 치우침은 보이지 않습니다.'},
+ time:{f:'약 10분 전 (회의 시작 직후)',say:'회, 회의… 시작하고… 조금 이따가…',obs:'옆자리 동료가 말합니다. "10분 전쯤이요. 회의 시작할 때까지는 멀쩡했어요."'},
+ feel:'왼쪽이… 좀 저리고… 힘이 없어요.',idle:'네…? 다시… 말해 주세요.',
+ resist:'구, 구급차까지는…',
+ answer:'call',
+ why:['얼굴(F)·팔(A)·말(S) 세 가지에서 모두 이상 신호가 나타났습니다. 시선은 정상이었지만 진단법 중 하나만 의심돼도 바로 119입니다.','강의에서 시연한 것처럼 웃게 하고, 두 팔을 뻗게 하고, 반복 발음을 시키는 세 동작만으로도 빠르게 판단할 수 있습니다.']},
+{id:'c2',look:{hair:'#b9b3b6',bun:1},tag:'추가 사례',title:'아침 식사 중 엉뚱한 말',short:'가정 · 78세 여성',
+ name:'김순자 할머니',meta:'78세 · 여성 · 손주와 함께 식사 중',
+ scene:'아침 식사 중, 할머니가 숟가락을 든 채 멈춰 계십니다. 손주가 "할머니 왜 그래?" 하고 부르자 엉뚱한 말씀을 하십니다.',
+ intro:'응? 저기… 그거 가방… 밥이 파랗다…',
+ face:{st:'smile',bad:0,f:'정상 (양쪽 대칭)',say:'이이~',obs:'양쪽 입꼬리가 비슷하게 올라갑니다. 얼굴에 뚜렷한 비대칭은 없습니다.'},
+ arm:{st:'up',bad:0,f:'정상 (양팔 수평 유지)',say:'이렇게?',obs:'두 팔을 앞으로 뻗고 10초 동안 유지합니다. 양팔 높이가 거의 같고 떨어지지 않습니다.'},
+ speech:{bad:1,f:'엉뚱한 단어, 이해력 저하',say:'아침에… 저기 그… 신발 먹고… 아니 그게 아니라…',obs:'발음은 또렷한 편이지만 엉뚱한 단어가 섞이고, 질문과 맞지 않는 대답을 합니다.'},
+ gaze:{st:'side',bad:1,f:'눈동자가 한쪽으로 치우침',say:'응… 어디?',obs:'정면에서 눈을 맞추려 해도 두 눈동자가 계속 한쪽으로 치우쳐 구석만 바라봅니다. 반대쪽에서 부르면 고개를 잘 돌리지 못합니다.'},
+ time:{f:'약 5분 전 (7시 반 식사 시작 땐 정상)',say:'몰라… 그 시계…',obs:'손주가 대신 답합니다. "7시 반에 식사 시작할 때는 평소랑 똑같으셨어요. 5분쯤 전부터 이상해지셨어요."'},
+ feel:'괜찮아… 괜찮은데 그… 그게…',idle:'응…? 뭐라고…?',
+ resist:'병원…? 왜…',
+ answer:'call',
+ why:['얼굴과 팔은 정상이라 놓치기 쉬운 사례입니다. 하지만 말(이해력)과 시선에서 이상이 보였습니다.','FAST만 보면 S 하나지만, 한국형 진단법의 시선 확인으로 신호를 하나 더 찾을 수 있습니다. 하나만 의심돼도 바로 119입니다.']},
+{id:'c3',look:{hair:'#8d8589'},tag:'추가 사례',title:'“지금은 괜찮다”는 아버지',short:'가정 · 63세 남성',
+ name:'이정호 씨 (아버지)',meta:'63세 · 남성 · 거실에서 휴식 중',
+ scene:'TV를 보던 아버지가 "아까 오른팔에 힘이 쭉 빠지고 말이 꼬였는데 지금은 괜찮아졌다"며 그냥 쉬겠다고 하십니다.',
+ intro:'별거 아니야. 잠깐 그러다 말았어. 이제 멀쩡해.',
+ face:{st:'smile',bad:0,f:'현재 정상',say:'이~ 됐지?',obs:'양쪽 입꼬리가 고르게 올라갑니다.'},
+ arm:{st:'up',bad:0,f:'현재 정상',say:'봐, 잘 들리잖아.',obs:'두 팔이 수평을 잘 유지합니다. 지금은 떨어지는 쪽이 없습니다.'},
+ speech:{bad:0,f:'현재 정상',say:'카카카, 타타타. 봐, 멀쩡하지?',obs:'발음이 또렷하고 대화도 자연스럽습니다.'},
+ gaze:{st:'center',bad:0,f:'정상',say:'그래, 보고 있다.',obs:'두 눈동자가 가운데에서 함께 움직입니다.'},
+ time:{f:'약 30분 전, 15분가량 지속 후 사라짐',say:'한 30분 전? 오른팔이 갑자기 안 올라가고 말이 헛나왔지. 15분쯤 지나니까 풀리더라고.',obs:'증상이 있었다가 저절로 사라졌다는 점이 중요합니다.',bad:1},
+ feel:'지금은 아무렇지도 않아. 병원은 무슨…',idle:'응? 뭐라고?',
+ resist:'에이, 괜찮다니까 그러네…',
+ answer:'call',
+ why:['지금 검사는 모두 정상이지만, 30분 전 팔 힘 빠짐과 말 꼬임이 있었습니다. 증상이 저절로 사라져도 일과성 허혈 발작일 수 있고, 큰 뇌졸중의 전조일 수 있습니다.','"단 한 가지라도 증상이 있었다면" 바로 119입니다. 증상 시작 시각(약 30분 전)을 구급대원에게 알려 주세요.']},
+{id:'c4',look:{hair:'#3a2a22',young:1},tag:'추가 사례',title:'일어나다 핑 돈 후배',short:'MT · 24세 남성',
+ name:'최민준 (후배)',meta:'24세 · 남성 · 동아리 MT 중',
+ scene:'바닥에 오래 쪼그려 앉아 있던 후배가 벌떡 일어나다 휘청하며 "눈앞이 하얘졌다"고 합니다. 의자에 앉힌 뒤 1~2분이 지났습니다.',
+ intro:'아 깜짝이야… 일어나는데 핑 돌았어요. 지금은 좀 나아요.',
+ face:{st:'smile',bad:0,f:'정상',say:'이~ 이렇게요?',obs:'양쪽 입꼬리가 고르게 올라갑니다.'},
+ arm:{st:'up',bad:0,f:'정상',say:'네, 10초 셀게요.',obs:'두 팔이 같은 높이로 흔들림 없이 유지됩니다.'},
+ speech:{bad:0,f:'정상',say:'카카카, 타타타. 아침엔 컵라면 먹었어요.',obs:'발음과 대화 모두 또렷합니다.'},
+ gaze:{st:'center',bad:0,f:'정상',say:'네, 선배 보고 있어요.',obs:'눈동자가 자연스럽게 움직이고 치우침이 없습니다.'},
+ time:{f:'1~2분 전, 일어나자마자',say:'방금요, 일어나자마자요. 앉으니까 금방 괜찮아졌어요.',obs:'자세를 바꾼 직후 생겼고, 앉자 곧 좋아졌습니다.'},
+ feel:'어지러운 건 거의 없어졌어요. 머리 아픈 데도 없고요.',idle:'네? 뭐라고요?',
+ resist:'에이, 저 진짜 괜찮은데요…',
+ answer:'watch',
+ why:['네 가지 진단 모두 정상이고, 오래 앉았다 일어난 직후 생긴 어지러움이 앉자 곧 나아졌습니다. 지금은 뇌졸중을 의심할 신호가 없습니다.','단, "검사를 다 해 봤기 때문에" 내릴 수 있는 판단입니다. 곁에서 지켜보다가 증상이 다시 생기거나, 하나라도 이상이 보이거나, 의식이 흐려지면 바로 119에 신고하세요. 판단이 애매할 때 119에 신고하는 것은 언제나 안전한 선택입니다.']}
+];
+const CHIPS=['이~ 하고 웃어 보세요','두 팔을 앞으로 뻗고 눈 감고 10초 버텨 보세요','‘카카카, 타타타’ 따라 해 보세요','아침에 뭐 드셨는지 말해 보세요','제 눈을 봐 주세요','언제부터 이러셨어요?','지금 어디가 불편하세요?'];
+const RULES=[
+ ['arm',/팔|손을?\s*(들|뻗|올)|두\s*손|뻗어|다리|10초|십\s*초|만세/],
+ ['face',/웃|이~|이이|이-|미소|입꼬리|얼굴|치아|이\s*하고/],
+ ['gaze',/시선|눈동자|쳐다|바라|눈을?\s*(봐|맞|마주)|저를?\s*봐|제\s*눈|눈\s*좀/],
+ ['speech',/따라|카카|타타|발음|말해|말씀해|아침|식단|뭐\s*드|드셨|이름|문장|읽어|날씨/],
+ ['time',/언제|몇\s*시|시간|처음|얼마나|부터|아까/],
+ ['call',/119|신고|구급|앰뷸|병원/],
+ ['feel',/괜찮|어디|아프|불편|어때|무슨\s*일|왜\s*그|느낌|저리|힘\s*(이|빠)/]
+];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cur=null,state=null,ai=null,aiOn=false,busy=false;
+
+function renderCases(){
+ $('#cases').innerHTML=CASES.map(c=>`<button class="case" type="button" data-id="${c.id}" aria-pressed="${cur&&cur.id===c.id}"><span class="tag ${c.id==='c1'?'':'add'}">${c.tag}</span><b>${c.title}</b><span>${c.short}</span></button>`).join('');
+}
+function drawPt(){
+ const s=state.view, c=cur, L=cur.look;
+ const eyesClosed=s.arm!=='down';
+ const gx=s.gaze==='side'?7:0;
+ const mouth={neutral:'M84 112 Q100 117 116 112',smile:'M82 108 Q100 126 118 108',droop:'M82 107 Q96 122 108 118 Q114 116 118 119'}[s.face];
+ const browR=s.face==='droop'?'M110 74 L124 78':'M110 75 L124 73';
+ const eyes=eyesClosed?'<path d="M80 88 Q87 92 94 88 M106 88 Q113 92 120 88" stroke="var(--hair)" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+  :`<ellipse cx="87" cy="88" rx="7" ry="5.5" fill="#fff"/><ellipse cx="113" cy="88" rx="7" ry="5.5" fill="#fff"/><circle cx="${87+gx*0.6}" cy="88" r="3.6" fill="var(--hair)"/><circle cx="${113+gx*0.6}" cy="88" r="3.6" fill="var(--hair)"/>`;
+ let arms='';
+ if(s.arm==='up'||s.arm==='drift'){
+  const ry=s.arm==='drift'?166:150, rot=s.arm==='drift'?14:0;
+  arms=`<g><rect x="34" y="144" width="62" height="16" rx="8" fill="var(--shirt)"/><ellipse cx="34" cy="152" rx="11" ry="8" fill="var(--skin)"/></g>
+  <g transform="rotate(${rot} 104 150)"><rect x="104" y="${ry-6}" width="62" height="16" rx="8" fill="var(--shirt)"/><ellipse cx="166" cy="${ry+2}" rx="11" ry="8" fill="var(--skin)"/></g>`;
+ }
+ $('#pt').innerHTML=`<defs><linearGradient id="bgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--plumsoft)"/><stop offset="1" stop-color="var(--panel)"/></linearGradient></defs>
+ <rect width="200" height="200" rx="24" fill="url(#bgG)"/>
+ <path d="M40 200 Q42 150 100 146 Q158 150 160 200Z" fill="var(--shirt)"/>
+ <rect x="90" y="122" width="20" height="24" fill="var(--skin)"/>
+ <ellipse cx="100" cy="92" rx="34" ry="38" fill="var(--skin)"/>
+ ${L.bun?'<circle cx="100" cy="50" r="15" fill="'+L.hair+'"/>':''}<path d="${L.young?'M64 88 Q58 46 100 46 Q144 46 136 88 Q132 62 112 60 Q100 70 84 62 Q70 66 64 88Z':'M66 86 Q64 50 100 50 Q138 50 134 86 Q128 66 100 64 Q74 66 66 86Z'}" fill="${L.hair}"/>${L.bun?'<path d="M68 88 Q66 100 70 112 M132 88 Q134 100 130 112" stroke="'+L.hair+'" stroke-width="5" fill="none" stroke-linecap="round"/>':''}
+ <path d="M76 75 L90 73" stroke="var(--hair)" stroke-width="3" stroke-linecap="round"/><path d="${browR}" stroke="var(--hair)" stroke-width="3" stroke-linecap="round"/>
+ ${eyes}<path d="M100 92 L97 102 L102 103" stroke="#c99a7c" stroke-width="2" fill="none" stroke-linecap="round"/>
+ <path d="${mouth}" stroke="#9c4a52" stroke-width="3.2" fill="none" stroke-linecap="round"/>${arms}`;
+ $('#pt').setAttribute('aria-label',`${c.name}의 모습`);
+}
+function renderRec(){
+ let n=0;
+ $('#rec').innerHTML=CHECKS.map(ch=>{
+  const d=state.done[ch.k], f=cur[ch.k];
+  if(d)n++;
+  let st='<span class="st no">미확인</span>',txt='';
+  if(d){ if(ch.k==='time'){st=`<span class="st ${f.bad?'bad':'info'}">확인</span>`;}else st=f.bad?'<span class="st bad">이상</span>':'<span class="st ok">정상</span>'; txt=`<span class="f">${esc(f.f)}</span>`;}
+  const lab=[ch.fast,ch.kr].filter(Boolean).join(' · ');
+  return `<tr><th>${ch.label}${lab?`<small>${lab}</small>`:''}</th><td>${st}${txt}</td></tr>`;
+ }).join('');
+ $('#recCount').textContent=`${n} / 5 확인`;
+ const bad=CHECKS.filter(ch=>state.done[ch.k]&&cur[ch.k].bad&&ch.k!=='time').length;
+ $('#ptMood').textContent=n===0?'아직 검사하지 않았습니다':bad?`이상 신호 ${bad}개 발견`:'지금까지 이상 신호 없음';
+}
+function add(cls,text,name){
+ const d=document.createElement('div');d.className='msg '+cls;
+ if(name){const s=document.createElement('span');s.className='nm';s.textContent=name;d.appendChild(s);}
+ d.appendChild(document.createTextNode(text));
+ $('#log').appendChild(d);$('#log').scrollTop=$('#log').scrollHeight;
+ state.hist.push({cls,text});
+}
+function start(id){
+ cur=CASES.find(c=>c.id===id);
+ state={done:{},view:{face:'neutral',arm:'down',gaze:'center'},hist:[],decided:false};
+ renderCases();
+ $('#sceneTitle').textContent=cur.title;$('#sceneText').textContent=cur.scene;
+ $('#ptName').textContent=cur.name;$('#ptMeta').textContent=cur.meta;
+ $('#log').innerHTML='';$('#report').hidden=true;$('#report').innerHTML='';
+ setLock(false);drawPt();renderRec();
+ add('sys','상황: '+cur.scene);
+ add('pt',cur.intro,cur.name);
+ add('sys','환자에게 말을 걸어 위험 신호를 확인하세요.');
+}
+function setLock(v){for(const el of ['#q','#btnCall','#btnWatch','#ask .send'])$(el).disabled=v;}
+function applyCheck(k){
+ if(!CHECKS.some(c=>c.k===k))return;
+ state.done[k]=true;
+ const f=cur[k];
+ state.view.arm='down';
+ if(k==='face')state.view.face=f.st; else if(state.view.face!=='neutral'&&k!=='face')state.view.face='neutral';
+ if(k==='arm')state.view.arm=f.st;
+ if(k==='gaze')state.view.gaze=f.st;
+ drawPt();renderRec();
+}
+function ruleReply(text){
+ const hits=RULES.filter(([k,re])=>re.test(text)).map(r=>r[0]);
+ if(hits.includes('call')&&/119|신고|구급|앰뷸/.test(text)){decide('call');return;}
+ const order=['face','arm','speech','gaze','time','feel'];
+ const ks=order.filter(k=>hits.includes(k));
+ if(!ks.length){add('pt',cur.idle,cur.name);add('sys','팁: 웃어 보기, 팔 뻗기, 따라 말하기, 시선 맞추기, 시작 시각 묻기를 해 보세요.');return;}
+ ks.forEach(k=>{
+  if(k==='feel'){add('pt',cur.feel,cur.name);return;}
+  const f=cur[k];applyCheck(k);
+  add('pt',f.say,cur.name);if(f.obs)add('obs',f.obs);
+ });
+}
+async function aiReply(text){
+ const prof=CHECKS.map(ch=>`- ${ch.k}: 대사 예 "${cur[ch.k].say}" / 관찰 "${cur[ch.k].obs}" / 판정 ${cur[ch.k].f}`).join('\n');
+ const tr=state.hist.filter(h=>h.cls!=='sys').slice(-14).map(h=>(h.cls==='me'?'학습자: ':h.cls==='pt'?'환자: ':'관찰: ')+h.text).join('\n');
+ const prompt=`너는 간호·안전교육용 뇌졸중 위험 감지 실습에서 환자 역할을 하는 시뮬레이터다.
+환자: ${cur.name}, ${cur.meta}. 상황: ${cur.scene}
+환자 증상 프로필(반드시 이 판정과 일치하게 연기):
+${prof}
+- 평소 상태 질문 응답 예: "${cur.feel}"
+규칙: 환자 말투로 1~2문장만 말한다(say). 학습자가 검사 동작을 시키면 그 결과를 3인칭 관찰 묘사로 obs에 1~2문장 쓴다(검사가 아니면 빈 문자열). 증상 시작 시각 질문엔 time 프로필대로 답한다(환자가 답하기 어려우면 옆 사람이 답한 것으로 obs에). 정답이나 진단명, 119 신고 여부를 먼저 알려주지 않는다. 학습자가 실제로 시킨 검사만 checks에 넣는다(face=웃기/얼굴, arm=팔·다리 들기, speech=따라 말하기/설명하기, gaze=시선 맞추기, time=시작 시각 질문).
+지금까지 대화:
+${tr}
+학습자의 마지막 말: ${text}
+다음 JSON만 출력: {"say":"...","obs":"...","checks":["..."]}`;
+ const r=await ai(prompt,{modelTier:'quick',cache:false});
+ const m=(r.text||'').match(/\{[\s\S]*\}/);
+ if(!m)throw new Error('format');
+ const o=JSON.parse(m[0]);
+ (Array.isArray(o.checks)?o.checks:[]).forEach(k=>applyCheck(String(k)));
+ if(o.say)add('pt',String(o.say),cur.name);
+ if(o.obs)add('obs',String(o.obs));
+}
+async function send(text){
+ text=text.trim();if(!text||busy||state.decided)return;
+ add('me',text);
+ if(/119|신고|구급차|앰뷸런스/.test(text)){decide('call');return;}
+ if(aiOn&&ai){
+  busy=true;setLock(true);
+  const t=document.createElement('div');t.className='typing';t.textContent=cur.name+' 반응 중…';$('#log').appendChild(t);$('#log').scrollTop=$('#log').scrollHeight;
+  try{await aiReply(text);}
+  catch(e){
+   if(e&&e.code==='not_granted'){aiOn=false;$('#modeBox').hidden=true;}
+   add('sys','AI 응답을 받지 못해 기본 챗봇으로 답합니다.');ruleReply(text);
+  }
+  t.remove();busy=false;setLock(false);$('#q').focus();
+ } else ruleReply(text);
+}
+function decide(choice){
+ if(state.decided)return;
+ state.decided=true;state.choice=choice;setLock(true);
+ if(choice==='call'){add('pt',cur.resist,cur.name);add('sys','119에 신고했습니다. 구급대가 출동합니다.');}
+ else add('sys','119에 신고하지 않고 곁에서 지켜보기로 했습니다.');
+ report();
+}
+function report(){
+ const four=['face','arm','speech','gaze'];
+ const doneN=four.filter(k=>state.done[k]).length;
+ let pts=doneN*15+(state.done.time?10:0), dec=0, verdict, sub;
+ if(cur.answer==='call'){
+  if(state.choice==='call'){dec=30;verdict='적절한 판단입니다. 바로 119!';sub='위험 신호를 확인하고 신속하게 신고했습니다.';}
+  else{dec=0;verdict='119에 신고해야 하는 상황입니다';sub='이상 신호가 있었거나, 있었던 상황입니다. 지켜보는 동안 치료 시간이 지나갈 수 있습니다.';}
+ } else {
+  if(state.choice==='watch'&&doneN===4){dec=30;verdict='근거 있는 판단입니다';sub='네 가지 진단을 모두 확인한 뒤 내린 결정입니다. 계속 곁에서 지켜보세요.';}
+  else if(state.choice==='watch'){dec=10;verdict='결론은 맞지만 근거가 부족합니다';sub=`진단 ${4-doneN}가지를 확인하지 않은 채 지켜보기로 했습니다. 확인하지 않은 항목에 신호가 숨어 있을 수 있습니다.`;}
+  else{dec=22;verdict='안전을 우선한 선택입니다';sub='이번 사례는 신호가 없었지만, 확신이 없을 때 119에 신고하는 것은 잘못이 아닙니다.';}
+ }
+ const score=pts+dec;
+ const rows=CHECKS.map(ch=>{
+  const f=cur[ch.k],d=state.done[ch.k];
+  const lab=[ch.fast,ch.kr].filter(Boolean).join(' · ');
+  const res=ch.k==='time'?(f.bad?'<span class="st bad">중요</span>':'<span class="st info">정보</span>'):(f.bad?'<span class="st bad">이상</span>':'<span class="st ok">정상</span>');
+  return `<tr><td><b>${ch.label}</b>${lab?`<br><small style="color:var(--mute)">${lab}</small>`:''}</td><td>${d?'<span class="st ok">확인함</span>':'<span class="st no">놓침</span>'}</td><td>${res}${esc(f.f)}</td></tr>`;
+ }).join('');
+ const R=$('#report');
+ R.innerHTML=`<div class="rep">
+  <div class="rephead"><div class="score">${score}<small> / 100</small></div>
+  <div class="verdict"><h3>${verdict}</h3><p>${sub}</p></div></div>
+  <table><thead><tr><th>항목</th><th>내가 확인했나</th><th>실제 소견</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="explain"><h4>해설 · 정답: ${cur.answer==='call'?'즉시 119 신고':'신고 없이 지켜보기 (재발·이상 시 즉시 119)'}</h4>${cur.why.map(p=>`<p>${esc(p)}</p>`).join('')}
+  ${!state.done.time?'<p><b>추가 팁:</b> 증상이 처음 나타난 시각을 확인해 두면 구급대원과 병원이 치료 방법을 정하는 데 큰 도움이 됩니다.</p>':''}</div>
+  <div class="coach" id="coach"></div>
+  <div class="repbtns"><button class="btn send" type="button" id="again">이 사례 다시 하기</button><button class="btn ghost" type="button" id="next">다음 사례</button>${ai?'<button class="btn ghost" type="button" id="coachBtn">AI 코칭 받기</button>':''}</div></div>`;
+ R.hidden=false;
+ R.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+ $('#again').onclick=()=>{start(cur.id);window.scrollTo({top:0});};
+ $('#next').onclick=()=>{const i=CASES.indexOf(cur);start(CASES[(i+1)%CASES.length].id);window.scrollTo({top:0});};
+ const cb=$('#coachBtn');
+ if(cb)cb.onclick=async()=>{
+  cb.disabled=true;const box=$('#coach');box.textContent='코칭 작성 중…';
+  const tr=state.hist.filter(h=>h.cls!=='sys').map(h=>(h.cls==='me'?'학습자: ':h.cls==='pt'?'환자: ':'관찰: ')+h.text).join('\n');
+  try{
+   await ai(`뇌졸중 위험 감지 실습(FAST, 한국형 이웃·손·발·시선)의 교수자로서 학습자 대화를 보고 한국어로 코칭해라. 사례: ${cur.title}. 정답: ${cur.answer==='call'?'즉시 119':'관찰(재발 시 119)'}. 학습자 선택: ${state.choice==='call'?'119 신고':'지켜보기'}. 점수 ${score}/100.
+잘한 점 1가지, 개선할 점 1~2가지, 실제 상황에서 쓸 수 있는 한 문장 표현 예시 1개를 짧은 문단 3개로. 마크다운 기호 없이.
+대화:\n${tr}`,{modelTier:'quick',cache:false,onText:({text})=>{box.textContent=text;}});
+  }catch(e){box.textContent='AI 코칭을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';cb.disabled=false;}
+ };
+}
+$('#cases').addEventListener('click',e=>{const b=e.target.closest('.case');if(b)start(b.dataset.id);});
+$('#chips').innerHTML=CHIPS.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)send(b.textContent);});
+$('#ask').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value;$('#q').value='';send(v);});
+$('#btnCall').onclick=()=>decide('call');
+$('#btnWatch').onclick=()=>decide('watch');
+$('#hintToggle').onclick=()=>{const c=$('#chips');c.hidden=!c.hidden;$('#hintToggle').textContent=c.hidden?'예시 보기':'예시 숨기기';};
+$('#aiSwitch').onclick=()=>{aiOn=!aiOn;$('#aiSwitch').setAttribute('aria-checked',aiOn);$('#modeLabel').textContent=aiOn?'AI 환자 켜짐':'기본 챗봇';add('sys',aiOn?'AI 환자 모드: Claude가 환자 역할로 자유롭게 대답합니다.':'기본 챗봇 모드로 돌아왔습니다.');};
+start('c1');
+let tries=0;
+const hook=()=>{if(window.claude&&window.claude.use){window.claude.use('sample').then(s=>{if(s){ai=s;$('#modeBox').hidden=false;}}).catch(()=>{});}else if(++tries<20)setTimeout(hook,500);};
+hook();
+}
+</script>
+</body>
+</html>

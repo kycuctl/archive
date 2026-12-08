@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>박순례 어르신과의 대화</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 따뜻하고 차분한 방문 돌봄의 말투, 평가보다 연습
+   IDEA: 어르신 댁 방문 — 창가의 오후 햇살과 손목 위 작은 시계
+   PICTURE: 창문 너머 어르신과 스마트워치 일러스트, 대화 중엔 '마음 열림' 게이지와 4개의 마음의 벽
+   COLOUR and TYPE: 살구빛 주조색, 짙은 밤색 글자, 초록 포인트 / Jua 제목 + Gowun Dodum 본문
+   LAYOUT: 한 열 모바일 우선, 대화 화면은 상단 고정 게이지 + 채팅 + 하단 입력 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff7ef,#1e1712);--card:light-dark(#ffffff,#2a211b);--ink:light-dark(#3b2a1f,#f5e9de);--mute:light-dark(#8a7262,#b9a493);
+--apr:light-dark(#f4a261,#d9894a);--aprSoft:light-dark(#fde3cc,#4a3324);--grn:light-dark(#2f8f6b,#5fc59c);--red:light-dark(#d1495b,#ef7a89);--line:light-dark(#f0dccb,#3d2f25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--grn);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--grn);color:#fff;font-family:Jua;font-size:19px}
+.ghost{background:var(--aprSoft);color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.hidden{display:none!important}
+/* 시작 화면 */
+.hero{background:var(--apr);color:#3b2a1f;padding:28px 0 0}
+.hero h1{font-size:clamp(30px,6vw,44px)}
+.hero p.sub{margin:6px 0 0;font-size:17px}
+.hero svg{display:block;width:100%;height:auto;margin-top:12px}
+.sec{background:var(--card);border-radius:18px;padding:20px;margin:18px 0;border:1px solid var(--line)}
+.sec h2{font-size:22px;margin-bottom:8px}
+.sec ul{margin:0;padding-left:20px}.sec li{margin:4px 0}
+.prof{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.prof dt{color:var(--mute)}.prof dd{margin:0}
+.notice{font-size:14px;color:var(--mute);text-align:center;margin:8px 0 28px}
+/* 대화 화면 */
+#chat{display:flex;flex-direction:column;height:100dvh}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:10px 0 12px;flex:none}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.who{display:flex;align-items:center;gap:10px;flex:1}
+.ava{width:42px;height:42px;border-radius:50%;background:var(--aprSoft);display:grid;place-items:center;flex:none}
+.who b{font-family:Jua;font-size:19px;font-weight:400}.who small{display:block;color:var(--mute);font-size:13px}
+.turn{font-size:14px;color:var(--mute);white-space:nowrap}
+.gauge{margin-top:10px}
+.glab{display:flex;justify-content:space-between;font-size:14px}
+.glab b{font-family:Jua;font-weight:400;font-size:18px}
+.bar{height:14px;border-radius:9px;background:var(--aprSoft);overflow:hidden;margin-top:4px}
+.fill{height:100%;width:20%;border-radius:9px;background:linear-gradient(90deg,var(--apr),var(--grn));transition:width .8s ease}
+.delta{font-size:14px;margin-left:6px}
+.walls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.wall{font-size:13px;padding:3px 10px;border-radius:20px;background:var(--aprSoft);color:var(--mute);border:1px dashed transparent}
+.wall.on{color:var(--ink);border-color:var(--apr);background:transparent}
+.wall.ok{background:var(--grn);color:#fff;border-color:var(--grn);text-decoration:line-through}
+.log{flex:1;overflow-y:auto;padding:16px 0}
+.msg{max-width:84%;padding:10px 14px;border-radius:18px;margin:8px 0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.msg.e{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px}
+.msg.u{background:var(--grn);color:#fff;margin-left:auto;border-top-right-radius:4px}
+.msg.sys{max-width:100%;text-align:center;background:none;color:var(--mute);font-size:14px;padding:4px}
+.msg.hint{max-width:100%;background:var(--aprSoft);border-radius:12px;font-size:15px}
+.typing{display:inline-flex;gap:4px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}.typing i{animation:none}}
+.bottom{background:var(--card);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom));flex:none}
+.inrow{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;font:16px/1.5 "Gowun Dodum",sans-serif;border:1px solid var(--line);border-radius:14px;padding:10px 12px;resize:none;background:var(--bg);color:var(--ink);min-height:48px;max-height:140px}
+.tools{display:flex;gap:8px;margin-bottom:8px}
+.tools button{min-height:36px;padding:6px 14px;font-size:14px}
+/* 피드백 */
+.end{background:var(--apr);color:#3b2a1f;padding:28px 0;text-align:center}
+.end h1{font-size:clamp(28px,6vw,40px)}
+.total{font-family:Jua;font-size:56px;line-height:1;margin-top:10px}
+.crit{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ch h3{font-size:20px}
+.stars{color:var(--apr);font-size:20px;white-space:nowrap;letter-spacing:2px}
+.stars span{color:var(--line)}
+.cmt{margin:6px 0 10px}
+.q{border-left:4px solid var(--grn);padding:6px 12px;margin:8px 0;background:var(--bg);border-radius:0 10px 10px 0}
+.q.bad{border-color:var(--red)}
+.q small{display:block;color:var(--mute);font-size:13px}
+.q em{font-style:normal;font-weight:700}
+.ex{background:var(--aprSoft);border-radius:12px;padding:10px 12px;margin-top:8px}
+.ex small{display:block;font-size:13px;color:var(--mute)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0 40px}
+details{margin:10px 0}summary{cursor:pointer;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<!-- 시작 화면 -->
+<section id="start">
+  <div class="hero">
+    <div class="wrap">
+      <h1>박순례 어르신 댁에 방문했어요</h1>
+      <p class="sub">스마트돌봄기술 · 건강관리 웨어러블 롤플레이 실습</p>
+    </div>
+    <svg viewBox="0 0 720 260" role="img" aria-label="창가에 앉은 어르신과 탁자 위 스마트워치">
+      <defs>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3df"/><stop offset="1" stop-color="#ffd7ae"/></linearGradient>
+      </defs>
+      <rect x="0" y="0" width="720" height="260" fill="#f4a261"/>
+      <rect x="70" y="20" width="270" height="200" rx="8" fill="#8b5a3c"/>
+      <rect x="84" y="34" width="242" height="172" fill="url(#sun)"/>
+      <rect x="201" y="34" width="8" height="172" fill="#8b5a3c"/><rect x="84" y="116" width="242" height="8" fill="#8b5a3c"/>
+      <circle cx="140" cy="80" r="22" fill="#ffe9c7"/>
+      <rect x="0" y="210" width="720" height="50" fill="#c97b4a"/>
+      <!-- 어르신 -->
+      <g transform="translate(420 40)">
+        <ellipse cx="80" cy="200" rx="90" ry="12" fill="#a8613a" opacity=".5"/>
+        <path d="M20 200 Q20 110 80 105 Q140 110 140 200Z" fill="#6f8f72"/>
+        <path d="M50 200 Q50 140 80 135 Q110 140 110 200Z" fill="#87a88a"/>
+        <circle cx="80" cy="70" r="40" fill="#f5cfa8"/>
+        <path d="M40 66 Q42 26 80 26 Q118 26 120 66 Q110 44 80 44 Q50 44 40 66Z" fill="#e8e2dc"/>
+        <circle cx="80" cy="26" r="16" fill="#e8e2dc"/>
+        <path d="M64 74 q5 -5 10 0 M86 74 q5 -5 10 0" stroke="#3b2a1f" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M70 92 q10 6 20 0" stroke="#b5654a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="60" cy="86" r="6" fill="#f2a58a" opacity=".6"/><circle cx="100" cy="86" r="6" fill="#f2a58a" opacity=".6"/>
+      </g>
+      <!-- 스마트워치 -->
+      <g transform="translate(330 150)">
+        <rect x="18" y="-14" width="28" height="80" rx="10" fill="#3b2a1f" opacity=".85"/>
+        <rect x="0" y="6" width="64" height="44" rx="12" fill="#2b2b2b"/>
+        <rect x="5" y="11" width="54" height="34" rx="8" fill="#2f8f6b"/>
+        <path d="M32 38 l-10 -10 a6 6 0 0 1 10 -7 a6 6 0 0 1 10 7z" fill="#fff"/>
+      </g>
+    </svg>
+  </div>
+  <div class="wrap">
+    <div class="sec">
+      <h2>상황</h2>
+      <p style="margin:0">당신은 담당 <b>생활지원사</b>입니다. 오늘은 독거 어르신 댁 정기 방문일이고, 지자체 지원으로 나온 <b>낙상 감지·심박 측정 스마트워치</b>를 전해드리러 왔어요. 그런데 어르신이 영 내켜 하지 않으십니다.</p>
+    </div>
+    <div class="sec">
+      <h2>대화 상대</h2>
+      <dl class="prof">
+        <dt>이름</dt><dd>박순례 어르신 (82세)</dd>
+        <dt>생활</dt><dd>혼자 거주, 고혈압</dd>
+        <dt>특이사항</dt><dd>작년에 집에서 넘어진 적 있음</dd>
+        <dt>성격</dt><dd>정 많고 이야기 좋아하심, 고집도 있으심</dd>
+      </dl>
+    </div>
+    <div class="sec">
+      <h2>학습 목표</h2>
+      <ul>
+        <li>기술을 강요하지 않고 어르신의 마음을 먼저 얻는다.</li>
+        <li>쉬운 말로 기기의 이점과 정보가 어디로 가는지 설명한다.</li>
+        <li>선택권을 드려 어르신이 스스로 착용에 동의하도록 이끈다.</li>
+      </ul>
+    </div>
+    <div class="sec">
+      <h2>진행 방법</h2>
+      <ul>
+        <li>최대 <b>12번</b> 말할 수 있어요. 어르신이 동의하면 바로 끝나요.</li>
+        <li>상단 <b>마음 열림</b> 게이지가 대화에 따라 오르내려요.</li>
+        <li>막히면 <b>힌트 보기</b>를 눌러보세요. 끝나면 5가지 기준으로 피드백을 받아요.</li>
+      </ul>
+    </div>
+    <button class="primary" id="startBtn" style="width:100%">방문 시작하기</button>
+    <p class="notice" id="aiNote">AI 연결을 준비하고 있어요…</p>
+  </div>
+</section>
+
+<!-- 대화 화면 -->
+<section id="chat" class="hidden">
+  <div class="top"><div class="wrap">
+    <div class="row">
+      <div class="who"><div class="ava" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 40 40"><circle cx="20" cy="22" r="13" fill="#f5cfa8"/><path d="M7 20 Q8 7 20 7 Q32 7 33 20 Q29 12 20 12 Q11 12 7 20Z" fill="#cfc8c0"/><circle cx="20" cy="7" r="5" fill="#cfc8c0"/></svg></div>
+        <div><b>박순례 어르신</b><small id="mood">조금 경계하는 중</small></div></div>
+      <div class="turn" id="turnLab">0 / 12턴</div>
+    </div>
+    <div class="gauge">
+      <div class="glab"><span>마음 열림 <span class="delta" id="delta"></span></span><b id="gNum">20</b></div>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><div class="fill" id="fill"></div></div>
+      <div class="walls" id="walls"></div>
+    </div>
+  </div></div>
+  <div class="log" id="log"><div class="wrap" id="logIn"></div></div>
+  <div class="bottom"><div class="wrap">
+    <div class="tools"><button class="ghost" id="hintBtn">힌트 보기</button><button class="ghost" id="quitBtn">대화 마치기</button></div>
+    <form class="inrow" id="form">
+      <textarea id="inp" rows="1" placeholder="어르신께 말씀드려 보세요" aria-label="메시지 입력"></textarea>
+      <button class="primary" id="sendBtn" type="submit">보내기</button>
+    </form>
+  </div></div>
+</section>
+
+<!-- 피드백 화면 -->
+<section id="fb" class="hidden">
+  <div class="end"><div class="wrap">
+    <h1 id="endTitle">방문을 마쳤어요</h1>
+    <p id="endSub" style="margin:6px 0 0"></p>
+    <div class="total" id="total">…</div>
+    <p style="margin:4px 0 0">종합 점수 (25점 만점)</p>
+  </div></div>
+  <div class="wrap">
+    <div id="fbBody"><p class="notice" style="margin-top:24px">대화를 꼼꼼히 살펴보고 있어요…</p></div>
+    <details><summary>전체 대화 다시 보기</summary><div id="trans"></div></details>
+    <div class="btns"><button class="ghost" id="copyBtn">대화·피드백 복사</button><button class="primary" id="againBtn">다시 해보기</button></div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WALLS=['감시당하는 느낌','기계가 어려움','늙은이 티 남','아직 멀쩡함'];
+const MAX=12,MIN_AGREE=5;
+const OPEN="아이고, 왔어? 추운데 들어와, 들어와.\n근데… 그 손에 든 건 뭐여? 또 뭘 가져왔어.";
+let sample=null,S;
+
+const PERSONA=`너는 롤플레이 속 '박순례' 어르신(82세 여성)이다. 혼자 사신다. 고혈압이 있고 작년에 집에서 넘어진 적이 있다.
+상대는 담당 생활지원사(학습자)로, 지자체 지원 낙상 감지·심박 측정 스마트워치를 전달하러 왔다.
+[말투] 정 많고 친근한 할머니 반말(예: "그려", "~했어?", "아이고"). 1~3문장으로 짧게. 가끔 옛날이야기(영감님, 자식들, 시장, 옛날 동네)로 살짝 빠진다. 지문이나 괄호 행동 묘사는 쓰지 말고 말만 한다.
+[거부 이유 — 대화가 진행되며 하나씩 드러낸다. 한 번에 여러 개를 꺼내지 않는다]
+1. 감시: "그런 거 차면 누가 나를 지켜보는 거 아니야? 감시당하는 것 같아."
+2. 어려움: "기계는 어려워서 못 써. 괜히 고장 내면 어떡해."
+3. 창피함: "늙은이 티 나잖아. 동네 사람들이 보면 창피해."
+4. 자존심: "내가 아직 멀쩡한데 왜 그런 걸 차."
+[속마음] 사실 또 넘어질까 무섭고, 자식들에게 짐이 되기 싫다. 학습자가 감정을 알아주고 공감해 줄 때만(신뢰가 50 이상일 때) 조금씩 털어놓는다.
+[마음이 열리는 말 → delta +5~+15] 안부를 묻고 이야기를 들어줌, 감정을 알아줌, 쉬운 말로 구체적 이점 설명("넘어지시면 저한테 바로 연락이 와요"), 어떤 정보가 누구에게 가는지 투명하게 알려줌, 선택권을 줌("며칠만 차보시고 싫으시면 빼셔도 돼요"), 현재 거부 이유에 딱 맞는 해소.
+[마음이 닫히는 말 → delta -5~-20] 전문용어(GPS, 데이터 연동, 앱, 블루투스, 모니터링 등)—이때는 "그게 무슨 말이여?"처럼 못 알아듣는다; 무조건 차야 한다는 강요; 불안을 자극하는 말("또 넘어지시면 큰일 나요"); 어르신 말을 끊거나 무시하고 기계 얘기만 함; 성의 없는 짧은 말.
+[평범한 말] delta -2~+4.
+[난이도] 쉽게 설득되지 않는다. 한 번 잘했다고 크게 열리지 않는다. 거부 이유는 학습자가 그 이유에 맞게 잘 응대해야 해소(resolved)된다.
+[동의] agree=true는 아래 조건을 모두 만족할 때만: 학습자 발화 횟수가 ${MIN_AGREE}회 이상, 이번 턴 반영 후 신뢰가 75 이상, 드러난 거부 이유 중 대부분이 해소됨. 동의할 때는 "그럼… 한번 차볼까…" 같은 말로 마지못해 그러나 따뜻하게 동의한다.
+[출력] 반드시 JSON만: {"reply":"어르신의 말","delta":정수,"mood":"닫힘|경계|누그러짐|열림 중 하나","revealed":[지금까지 드러난 거부 이유 번호들],"resolved":[지금까지 해소된 번호들],"agree":true/false}`;
+
+function transcript(arr){return arr.map(m=>(m.r==='u'?'생활지원사: ':'어르신: ')+m.t).join('\n')}
+function uCount(){return S.msgs.filter(m=>m.r==='u').length}
+
+function reset(){S={msgs:[{r:'e',t:OPEN}],g:20,rev:[],res:[],busy:false,done:false,agree:false,hints:0,fb:null}}
+
+function bubble(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;$('logIn').appendChild(d);$('log').scrollTop=1e9;return d}
+function renderTop(dl){
+  $('gNum').textContent=S.g;$('fill').style.width=S.g+'%';$('bar').setAttribute('aria-valuenow',S.g);
+  $('turnLab').textContent=uCount()+' / '+MAX+'턴';
+  if(dl!=null){const d=$('delta');d.textContent=dl>0?'▲ '+dl:dl<0?'▼ '+(-dl):'–';d.style.color=dl>0?'var(--grn)':dl<0?'var(--red)':'var(--mute)'}
+  $('walls').innerHTML=WALLS.map((w,i)=>{const n=i+1,ok=S.res.includes(n),on=S.rev.includes(n);return `<span class="wall ${ok?'ok':on?'on':''}">${on||ok?esc(w):'숨은 마음 '+n}</span>`}).join('');
+}
+function setBusy(b){S.busy=b;$('sendBtn').disabled=b||S.done;$('hintBtn').disabled=b||S.done;$('inp').disabled=S.done}
+
+async function ask(prompt){return await sample.json(prompt,{modelTier:'default',cache:false})}
+
+async function send(text){
+  if(S.busy||S.done||!text.trim())return;
+  S.msgs.push({r:'u',t:text.trim()});bubble('u',esc(text.trim()));$('inp').value='';fit();
+  renderTop();setBusy(true);
+  const typ=bubble('e','<span class="typing"><i></i><i></i><i></i></span>');
+  const n=uCount();
+  const prompt=`${PERSONA}\n\n[현재 상태] 학습자 발화 횟수: ${n}/${MAX}, 현재 신뢰(마음 열림): ${S.g}/100, 드러난 거부 이유: ${JSON.stringify(S.rev)}, 해소된 이유: ${JSON.stringify(S.res)}${n>=MAX?'\n이번이 마지막 턴이다. 동의 조건이 안 되면 "오늘은 그냥 두고 가. 생각 좀 해볼게." 같은 말로 마무리한다.':''}\n\n[지금까지의 대화]\n${transcript(S.msgs)}\n\n방금 생활지원사의 마지막 말에 어르신으로서 답하고 JSON만 출력해.`;
+  let r;
+  try{r=await ask(prompt)}catch(e){typ.remove();bubble('sys',esc(e&&e.code==='rate_limited'?'잠시 후 다시 보내주세요. (요청이 많아요)':'어르신 답을 불러오지 못했어요. 다시 보내주세요.'));S.msgs.pop();$('logIn').lastElementChild.previousElementSibling?.remove();$('inp').value=text;setBusy(false);renderTop();return}
+  typ.remove();
+  let dl=Math.max(-20,Math.min(15,parseInt(r.delta)||0));
+  S.g=Math.max(0,Math.min(100,S.g+dl));
+  const clean=a=>Array.isArray(a)?[...new Set(a.map(Number).filter(x=>x>=1&&x<=4))]:[];
+  S.rev=[...new Set([...S.rev,...clean(r.revealed),...clean(r.resolved)])];S.res=[...new Set([...S.res,...clean(r.resolved)])];
+  const reply=String(r.reply||'…');S.msgs.push({r:'e',t:reply});bubble('e',esc(reply));
+  $('mood').textContent={'닫힘':'마음이 닫혔어요','경계':'조금 경계하는 중','누그러짐':'마음이 누그러지는 중','열림':'마음이 열렸어요'}[r.mood]||'이야기를 듣는 중';
+  renderTop(dl);
+  const agree=!!r.agree&&n>=MIN_AGREE&&S.g>=70;
+  if(agree){S.agree=true;finish('agree')}else if(n>=MAX){finish('max')}
+  setBusy(false);if(!S.done)$('inp').focus();
+}
+
+async function hint(){
+  if(S.busy||S.done)return;setBusy(true);S.hints++;
+  const h=bubble('hint','힌트를 생각하는 중…');
+  try{
+    const r=await ask(`요양보호사·사회복지 전공 학생이 웨어러블(낙상 감지 스마트워치) 착용을 거부하는 82세 어르신과 대화 실습 중이다. 원칙: 강요하지 않기, 안부·경청·감정 인정, 쉬운 말로 구체적 이점, 정보가 누구에게 가는지 투명하게, 선택권 주기, 전문용어·불안 자극 금지.\n현재 마음 열림 ${S.g}/100, 드러난 거부 이유 번호 ${JSON.stringify(S.rev)}(1 감시 2 기계 어려움 3 창피함 4 아직 멀쩡함), 해소된 것 ${JSON.stringify(S.res)}.\n[대화]\n${transcript(S.msgs)}\n\n지금 학습자가 시도해볼 만한 대화 방향을 한국어 한 줄(40자 내외)로 알려줘. 정답 문장을 통째로 주지 말고 방향을 제시. JSON만: {"hint":"..."}`);
+    h.textContent='힌트 · '+String(r.hint||'어르신의 마음을 먼저 알아드려 보세요.');
+  }catch(e){h.textContent='힌트 · 어르신이 방금 하신 말 속 감정을 먼저 알아드려 보세요.'}
+  setBusy(false);
+}
+
+function finish(kind){
+  S.done=true;setBusy(false);
+  bubble('sys',kind==='agree'?'어르신이 착용에 동의하셨어요. 피드백을 준비할게요.':kind==='max'?'12턴이 모두 끝났어요. 피드백을 준비할게요.':'대화를 마쳤어요. 피드백을 준비할게요.');
+  setTimeout(showFb,1400);
+}
+
+async function showFb(){
+  $('chat').classList.add('hidden');$('fb').classList.remove('hidden');window.scrollTo(0,0);
+  $('endTitle').textContent=S.agree?'"그럼 한번 차볼까…"':'오늘은 여기까지';
+  $('endSub').textContent=(S.agree?'어르신이 착용에 동의하셨어요':'아직 동의를 얻진 못했어요')+` · ${uCount()}턴 · 마음 열림 ${S.g}`;
+  $('total').textContent='…';$('fbBody').innerHTML='<p class="notice" style="margin-top:24px">대화를 꼼꼼히 살펴보고 있어요…</p>';
+  $('trans').innerHTML=S.msgs.map(m=>`<div class="msg ${m.r}">${esc(m.t)}</div>`).join('');
+  if(uCount()===0){$('fbBody').innerHTML='<p class="notice" style="margin-top:24px">대화한 내용이 없어 피드백을 만들 수 없어요.</p>';$('total').textContent='–';return}
+  try{
+    const r=await sample.json(`너는 요양보호사·사회복지 교육 교수자다. 아래는 학습자(생활지원사 역할)가 낙상 감지 스마트워치 착용을 거부하는 82세 독거 어르신(AI)과 나눈 롤플레이 대화다. 결과: ${S.agree?'어르신 동의':'동의 못 얻음'}, 최종 마음 열림 ${S.g}/100, 힌트 사용 ${S.hints}회.\n\n[대화]\n${transcript(S.msgs)}\n\n다음 5개 기준으로 평가해: 1 공감과 경청, 2 쉬운 설명, 3 개인정보 우려 해소, 4 자기결정권 존중, 5 구체적 대안 제시.\n각 기준마다 score(1~5 정수, 근거가 없으면 낮게, 후하게 주지 말 것), comment(한 줄), good(학습자의 실제 발화를 글자 그대로 인용한 quote와 왜 좋은지 why. 해당 발화가 없으면 quote는 빈 문자열), bad(아쉬운 실제 발화 quote와 why. 없으면 quote 빈 문자열, why에 놓친 점), example("이렇게 말해보세요" 예시 문장, 어르신께 쓰는 쉬운 존댓말).\n마지막에 summary(전체 총평 2문장).\nquote는 반드시 위 대화의 '생활지원사:' 발화에서 그대로 가져와.\nJSON만: {"criteria":[{"name":"","score":0,"comment":"","good":{"quote":"","why":""},"bad":{"quote":"","why":""},"example":""}],"summary":""}`,{modelTier:'complex',cache:false});
+    S.fb=r;renderFb(r);
+  }catch(e){$('fbBody').innerHTML=`<p class="notice" style="margin-top:24px">피드백을 불러오지 못했어요.</p><div class="btns"><button class="ghost" id="retryFb">다시 시도</button></div>`;$('retryFb').onclick=showFb}
+}
+function renderFb(r){
+  const cs=(r.criteria||[]).slice(0,5);
+  const tot=cs.reduce((a,c)=>a+Math.max(0,Math.min(5,parseInt(c.score)||0)),0);
+  $('total').textContent=tot;
+  const q=(o,bad)=>o&&(o.quote||o.why)?`<div class="q ${bad?'bad':''}"><small>${bad?'아쉬운 점':'잘한 점'}</small>${o.quote?`<em>“${esc(o.quote)}”</em><br>`:''}${esc(o.why)}</div>`:'';
+  $('fbBody').innerHTML=`<div class="sec"><h2>총평</h2><p style="margin:0">${esc(r.summary)}</p></div>`+cs.map((c,i)=>{const s=Math.max(0,Math.min(5,parseInt(c.score)||0));
+    return `<div class="crit"><div class="ch"><h3>${i+1}. ${esc(c.name)}</h3><div class="stars" aria-label="${s}점">${'★'.repeat(s)}<span>${'★'.repeat(5-s)}</span> ${s}</div></div>
+    <p class="cmt">${esc(c.comment)}</p>${q(c.good)}${q(c.bad,true)}
+    ${c.example?`<div class="ex"><small>이렇게 말해보세요</small>“${esc(c.example)}”</div>`:''}</div>`}).join('');
+}
+
+function fit(){const t=$('inp');t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px'}
+
+function begin(){
+  reset();$('logIn').innerHTML='';$('delta').textContent='';$('mood').textContent='조금 경계하는 중';
+  $('start').classList.add('hidden');$('fb').classList.add('hidden');$('chat').classList.remove('hidden');
+  bubble('sys','어르신 댁 문을 열고 들어섰어요');bubble('e',esc(OPEN));renderTop();setBusy(false);$('inp').focus();
+}
+
+$('startBtn').disabled=true;
+$('startBtn').onclick=begin;
+$('againBtn').onclick=begin;
+$('form').addEventListener('submit',e=>{e.preventDefault();send($('inp').value)});
+$('inp').addEventListener('input',fit);
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send($('inp').value)}});
+$('hintBtn').onclick=hint;
+$('quitBtn').onclick=()=>{if(!S.done&&!S.busy)finish('quit')};
+$('copyBtn').onclick=async()=>{
+  let t='[대화]\n'+transcript(S.msgs);
+  if(S.fb)t+='\n\n[피드백]\n'+(S.fb.criteria||[]).map((c,i)=>`${i+1}. ${c.name} ${c.score}/5 - ${c.comment}\n  예시: ${c.example}`).join('\n')+'\n총평: '+S.fb.summary;
+  try{await navigator.clipboard.writeText(t);$('copyBtn').textContent='복사했어요'}catch(e){$('copyBtn').textContent='복사할 수 없어요'}
+  setTimeout(()=>$('copyBtn').textContent='대화·피드백 복사',1800);
+};
+
+reset();
+(async()=>{
+  for(let i=0;i<40&&!window.claude;i++)await new Promise(r=>setTimeout(r,250));
+  try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}
+  if(sample){$('startBtn').disabled=false;$('aiNote').textContent=''}
+  else{$('aiNote').textContent='이 화면에서는 AI 대화를 쓸 수 없어요. claude.ai에서 이 페이지를 열어주세요.'}
+})();
+}
+</script>
+</body>
+</html>

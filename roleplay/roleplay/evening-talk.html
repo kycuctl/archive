@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이정자 어르신과 저녁 대화</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, tender subject: calm, warm, few hues (same family as 말벗 대화하기 실습)
+   IDEA the third evening in a care facility: a room at dusk, the elder sitting on the bed with her bag packed
+   PICTURE the elder by a dusk window, bag on her lap; her face follows the 마음 안정 gauge and the bag goes down when she settles
+   COLOUR warm beige ground, sage dominant, dusk amber for the window, KYCU orange accent for principles
+   TYPE Gowun Batang titles + Noto Sans KR text
+   LAYOUT start card -> chat left + care notebook right; phone: scene+gauge, chat, notebook */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe7,#1d1c19);--card:light-dark(#fffdf9,#272622);--ink:light-dark(#2a2723,#efe9df);--soft:light-dark(#6d665c,#b3ab9f);--line:light-dark(#e2d9cb,#3a3832);--mint:light-dark(#cfe5d6,#2e4538);--sage:light-dark(#3f6b55,#9fd0b4);--or:light-dark(#e9692c,#ff8a52);--orbg:light-dark(#fde8dc,#43291c);--me:light-dark(#3f6b55,#3c6450);--meink:#fff;--dusk:light-dark(#f6d3a8,#5a3d2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gowun Batang",serif;letter-spacing:-.02em;line-height:1.2;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.top{background:var(--sage);color:light-dark(#fff,#13201a);padding:22px max(4vw,16px) 18px}
+.top .in{max-width:1240px;margin:auto}
+.top h1{font-size:clamp(26px,4vw,38px)}
+.top p{margin:4px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 40px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.hidden{display:none!important}
+/* start */
+.start{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);overflow:hidden}
+.start .pic{background:linear-gradient(light-dark(#efe2cf,#2b2622),light-dark(#e6d4bc,#231f1b));display:grid;place-items:center;padding:20px}
+.start .pic svg{width:100%;max-width:380px;height:auto}
+.start .txt{padding:24px clamp(18px,3vw,32px);display:flex;flex-direction:column;gap:14px}
+.start h2{font-size:clamp(24px,3vw,30px)}
+.facts{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}
+.facts dt{color:var(--soft);font-weight:500}.facts dd{margin:0}
+.goal{background:var(--mint);border-radius:12px;padding:12px 14px;font-size:15px}
+.goal b{display:block;margin-bottom:2px}
+.how{margin:0;padding-left:1.2em;font-size:15px;color:var(--soft)}
+.go{background:var(--or);color:#fff;font-size:17px;min-height:52px;border:0;border-radius:14px;font-weight:700}
+/* play */
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+.chat{display:flex;flex-direction:column;height:min(80vh,780px);min-height:540px;overflow:hidden}
+.scene{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center;padding:12px 18px;background:linear-gradient(light-dark(#efe2cf,#2b2622),light-dark(#e6d4bc,#231f1b));border-bottom:1px solid var(--line)}
+.scene svg{width:120px;height:96px;display:block}
+.scene h2{font-size:19px}
+.gauge{margin-top:6px}
+.glab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--soft)}
+.glab b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.meter{height:14px;border-radius:8px;background:var(--card);border:1px solid var(--line);overflow:hidden;margin-top:3px}
+.meter i{display:block;height:100%;width:25%;background:linear-gradient(90deg,#e7a46a,#8fb7a0,var(--sage));transition:width .6s}
+.turns{font-size:13px;color:var(--soft);margin-top:4px}
+.log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:78%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.e{align-self:flex-start;background:var(--mint);border-bottom-left-radius:4px}
+.msg.u{align-self:flex-end;background:var(--me);color:var(--meink);border-bottom-right-radius:4px}
+.msg.n{align-self:center;max-width:92%;background:transparent;color:var(--soft);font-size:14px;text-align:center;padding:4px}
+.msg .who{display:block;font-size:12px;font-weight:700;opacity:.75;margin-bottom:2px}
+.coachline{align-self:flex-end;max-width:78%;font-size:13px;color:var(--or);background:var(--orbg);border-radius:10px;padding:6px 10px;margin-top:-4px}
+.bar{border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;align-items:flex-end}
+.bar textarea{flex:1;resize:none;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px;max-height:140px}
+.btn{min-height:48px;min-width:48px;border-radius:12px;border:0;padding:0 16px;font-weight:700}
+.send{background:var(--sage);color:light-dark(#fff,#13201a)}
+.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.mic[data-on=true]{background:var(--or);color:#fff;border-color:var(--or)}
+.btn:disabled{opacity:.45;cursor:default}
+.side{padding:18px;display:flex;flex-direction:column;gap:18px}
+.side h3{font-size:18px;margin-bottom:8px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border-radius:12px;border:1.5px dashed var(--line)}
+.steps .no{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--bg);color:var(--soft)}
+.steps b{display:block;font-size:15px}
+.steps small{font-size:13px;color:var(--soft);line-height:1.45;display:block}
+.steps li.on{border-style:solid;border-color:var(--or);background:var(--orbg)}
+.steps li.on .no{background:var(--or);color:#fff}
+.coach{font-size:15px;background:var(--bg);border-radius:12px;padding:12px;margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .btn{flex:1 1 140px}
+.finish{background:var(--or);color:#fff}
+/* report */
+.report{margin-top:16px;padding:22px}
+.report h2{font-size:26px;margin-bottom:6px}
+.score{font-family:"Gowun Batang",serif;font-size:clamp(40px,6vw,56px);color:var(--or);line-height:1;white-space:nowrap}
+.rows{display:grid;gap:10px;margin:16px 0}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.row .track{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.row .track i{display:block;height:100%;background:var(--sage)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crit{display:grid;gap:12px}
+.cc{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.cc h3{font-size:18px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cc h3 span{font-family:"Noto Sans KR",sans-serif;font-size:15px;color:var(--or);white-space:nowrap}
+.cc .cm{margin:4px 0 8px;color:var(--soft);font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cols div{font-size:15px}
+.cols b{display:block;font-size:13px;color:var(--soft)}
+.q{font-weight:500}
+.better{margin-top:10px;background:var(--mint);border-radius:12px;padding:10px 14px;font-size:15px}
+.recap{margin-top:16px;padding:20px 22px}
+.recap ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin:10px 0 0;padding-left:1.2em}
+.recap .note{margin-top:12px;font-size:14px;color:var(--soft)}
+.dots::after{content:"…";animation:d 1.2s infinite}
+@keyframes d{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.dots::after{animation:none}.meter i{transition:none}}
+@media(max-width:900px){.grid,.start{grid-template-columns:minmax(0,1fr)}.start .pic svg{max-width:300px}}
+@media(max-width:600px){.chat{height:76vh;min-height:480px}.msg,.coachline{max-width:90%}.scene{grid-template-columns:84px minmax(0,1fr);padding:10px 14px}.scene svg{width:84px;height:68px}.cols,.recap ol{grid-template-columns:minmax(0,1fr)}.bar{flex-wrap:wrap}.bar textarea{flex-basis:100%}.bar .btn{flex:1}.row{grid-template-columns:minmax(0,1fr) 3em}.row .track{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <h1>“집에 가야 혀” — 이정자 어르신과의 저녁 대화</h1>
+  <p>AI 롤플레이 · 치매라도 자기다움을 잃지 않는 장소의 이해</p>
+</div></header>
+
+<main class="wrap">
+  <section class="panel start" id="start">
+    <div class="pic"><svg id="bigScene" viewBox="0 0 120 96" aria-hidden="true"></svg></div>
+    <div class="txt">
+      <h2>입소 3일째 저녁, 어르신이 가방을 챙기십니다</h2>
+      <dl class="facts">
+        <dt>장소</dt><dd>요양시설 생활실, 해 질 무렵</dd>
+        <dt>나의 역할</dt><dd>담당 요양보호사</dd>
+        <dt>어르신</dt><dd>이정자(84세, 여성, 중등도 치매). 시골에서 50년 살던 집과 마당 텃밭을 떠나 입소하셨습니다. 저녁이 되면 “집에 가야 한다”며 가방을 챙기십니다.</dd>
+      </dl>
+      <div class="goal"><b>학습 목표</b>낯선 곳에서 불안해하는 어르신이 익숙했던 장소와 기억을 존중받으며 정서적으로 안정되도록 돕는 의사소통을 연습합니다.</div>
+      <ol class="how">
+        <li>어르신께 말을 건네면 AI 어르신이 반응하고, 위쪽 ‘마음 안정’ 게이지가 오르내립니다.</li>
+        <li>대화는 최대 12턴입니다. 어르신이 가방을 내려놓고 앉으시면 성공입니다.</li>
+        <li>막히면 ‘힌트 보기’를 누르세요. 끝나면 5가지 기준으로 피드백을 드립니다.</li>
+      </ol>
+      <button class="go" id="go" type="button">대화 시작하기</button>
+    </div>
+  </section>
+
+  <div class="grid hidden" id="play">
+    <section class="panel chat" aria-label="대화">
+      <div class="scene">
+        <svg id="face" viewBox="0 0 120 96" aria-hidden="true"></svg>
+        <div>
+          <h2>이정자 어르신 · 입소 3일째 저녁</h2>
+          <div class="gauge">
+            <div class="glab"><span>마음 안정</span><b id="moodTxt">25</b></div>
+            <div class="meter" role="meter" aria-label="마음 안정" aria-valuemin="0" aria-valuemax="100" id="meterEl"><i id="mood"></i></div>
+          </div>
+          <div class="turns" id="turns">0 / 12턴</div>
+        </div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="bar" id="form">
+        <textarea id="inp" rows="1" placeholder="어르신께 말을 건네 보세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+        <button type="button" class="btn ghost mic hidden" id="mic" aria-label="말로 입력"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button type="submit" class="btn send" id="send">보내기</button>
+      </form>
+    </section>
+
+    <aside class="panel side" aria-label="돌봄 수첩">
+      <div>
+        <h3>대화 원칙 5가지</h3>
+        <ol class="steps" id="steps"></ol>
+      </div>
+      <div>
+        <h3>코치 한마디</h3>
+        <p class="coach" id="coach">어르신의 걱정을 먼저 받아 드리며 시작해 보세요.</p>
+      </div>
+      <div class="acts">
+        <button class="btn ghost" id="hint" type="button">힌트 보기</button>
+        <button class="btn ghost" id="reset" type="button">처음부터</button>
+        <button class="btn finish" id="finish" type="button">대화 마치고 피드백 받기</button>
+      </div>
+    </aside>
+  </div>
+
+  <section class="panel report hidden" id="report" aria-live="polite"></section>
+
+  <section class="panel recap">
+    <h3>핵심 정리 — 장소와 기억으로 자기다움 지키기</h3>
+    <ol>
+      <li>말을 부정하거나 사실로 교정하지 말고, 감정을 먼저 받아 준다</li>
+      <li>옛 집·마당·텃밭처럼 익숙한 장소와 기억을 물어 이야기를 끌어낸다</li>
+      <li>쉬운 말, 짧은 문장, 느린 속도로 한 번에 하나씩 말한다</li>
+      <li>평생 살림을 꾸려 온 한 사람으로 존중하고 선택권을 드린다</li>
+      <li>빨래 개기, 채소 다듬기처럼 손에 익은 일로 자연스럽게 이어 간다</li>
+      <li>같은 질문을 반복해도 처음 듣는 것처럼 차분히 답한다</li>
+    </ol>
+    <p class="note">이 실습의 어르신과 사례는 교육용으로 구성한 가상 인물입니다.</p>
+  </section>
+</main>
+
+<script>
+{
+const MAXT=12,MINT=6;
+const CR=[
+  {k:"accept",t:"감정 수용",d:"부정하거나 교정하지 않고 걱정과 감정을 먼저 받아 줍니다."},
+  {k:"memory",t:"기억과 장소 끌어내기",d:"옛 집, 감나무, 텃밭, 장독대 이야기를 여쭙니다."},
+  {k:"easy",t:"쉬운 말과 속도",d:"짧은 문장으로 천천히, 한 번에 하나씩 말합니다."},
+  {k:"dignity",t:"존엄과 자기다움 존중",d:"살림을 꾸려 온 분으로 존중하고 선택을 여쭙습니다."},
+  {k:"activity",t:"일상 활동으로 전환",d:"빨래 개기, 채소 다듬기 등 익숙한 일을 함께하자고 제안합니다."}
+];
+const OPEN="(가방 지퍼를 채우며 두리번거린다) 여기가 어디여? 우리 집 아니잖아. 나 집에 가야 혀.";
+let hist=[],done=new Set(),mood=25,busy=false,ended=false,settled=false,sample=null,dict=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uTurns=()=>hist.filter(h=>h.r=="u").length;
+
+function drawScene(el,m,down){
+  const c=(m-50)/50*6,eye=m<35?"M50 46 q4 2 8 0 M64 46 q4 2 8 0":"M50 46 q4 -3 8 0 M64 46 q4 -3 8 0";
+  const brow=m<35?`<path d="M49 40 l8 2 M73 40 l-8 2" stroke="#6b5a4c" stroke-width="1.8" stroke-linecap="round"/>`:"";
+  const blush=m>=60?`<circle cx="51" cy="56" r="4.5" fill="#f2a58e" opacity=".55"/><circle cx="71" cy="56" r="4.5" fill="#f2a58e" opacity=".55"/>`:"";
+  const bag=down?`<g><rect x="86" y="76" width="24" height="16" rx="3" fill="#8a5a3c"/><path d="M92 76 q6 -9 12 0" stroke="#6e4630" stroke-width="2.4" fill="none"/></g>`
+    :`<g><rect x="46" y="70" width="30" height="20" rx="4" fill="#8a5a3c"/><path d="M53 70 q8 -11 16 0" stroke="#6e4630" stroke-width="2.6" fill="none"/><rect x="58" y="76" width="6" height="3" rx="1" fill="#d8b46a"/></g>`;
+  el.innerHTML=`<rect x="80" y="6" width="34" height="38" rx="3" fill="var(--dusk)"/><circle cx="104" cy="34" r="7" fill="#f3a35b" opacity=".85"/><path d="M80 25h34M97 6v38" stroke="#fffaf2" stroke-width="2" opacity=".7"/>
+  <path d="M84 40 q6 -10 12 -6 q5 -8 14 -2 v8z" fill="#9b6b4a" opacity=".55"/>
+  <rect x="2" y="68" width="116" height="26" rx="8" fill="#e6dccd"/><rect x="2" y="64" width="40" height="10" rx="5" fill="#fffaf2"/>
+  <path d="M38 96 q23 -40 46 0z" fill="#8d7aa8"/>
+  <circle cx="61" cy="46" r="20" fill="#f3d2b6"/>
+  <path d="M40 46 q0 -27 21 -27 q21 0 21 27 q-5 -13 -21 -14 q-16 1 -21 14z" fill="#d9d6d2"/><circle cx="61" cy="22" r="7" fill="#d9d6d2"/>
+  <path d="${eye}" stroke="#4a3a30" stroke-width="2.2" fill="none" stroke-linecap="round"/>${brow}${blush}
+  <path d="M55 ${m<35?60:59} q6 ${c} 12 0" stroke="#a0524a" stroke-width="2.2" fill="none" stroke-linecap="round"/>${bag}`;
+}
+function face(){
+  drawScene($("face"),mood,settled);$("mood").style.width=mood+"%";$("moodTxt").textContent=mood;
+  $("meterEl").setAttribute("aria-valuenow",mood);$("turns").textContent=`${uTurns()} / ${MAXT}턴`;
+}
+function renderSteps(){
+  $("steps").innerHTML=CR.map((s,i)=>`<li class="${done.has(s.k)?"on":""}"><span class="no">${done.has(s.k)?"✓":i+1}</span><div><b>${s.t}</b><small>${s.d}</small></div></li>`).join("");
+}
+function add(cls,text,who){
+  const d=document.createElement("div");d.className="msg "+cls;
+  if(who){const w=document.createElement("span");w.className="who";w.textContent=who;d.appendChild(w)}
+  d.appendChild(document.createTextNode(text));$("log").appendChild(d);$("log").scrollTop=1e9;return d;
+}
+function addCoach(t){const d=document.createElement("div");d.className="coachline";d.textContent="코치 · "+t;$("log").appendChild(d);$("log").scrollTop=1e9}
+function load(){
+  hist=[{r:"e",t:OPEN}];done=new Set();mood=25;ended=false;settled=false;
+  $("log").innerHTML="";add("n","저녁 식사 후, 이정자 어르신이 침대에 앉아 가방을 챙기고 계십니다.");
+  add("e",OPEN,"이정자 어르신");$("coach").textContent="어르신의 걱정을 먼저 받아 드리며 시작해 보세요.";
+  $("report").classList.add("hidden");renderSteps();face();sync();
+  if(!sample)add("n","AI 연결을 기다리는 중입니다. 잠시 후에도 응답이 없으면 claude.ai에서 이 페이지를 열어 주세요.");
+}
+function transcript(){return hist.map(h=>(h.r=="u"?"요양보호사: ":"어르신: ")+h.t).join("\n")}
+const SYS=`당신은 요양보호사·사회복지 전공 학생을 위한 치매 의사소통 역할극에서 어르신 '이정자'를 연기하고, 동시에 교육 코치로서 학습자를 평가합니다.
+[어르신] 84세 여성, 중등도 치매. 충청도 시골에서 50년 산 집과 마당 텃밭을 떠나 요양시설에 입소한 지 3일째 저녁. 해가 지면 "집에 가야 한다"며 가방을 챙긴다. 시간·장소 감각이 흐려 같은 질문을 되풀이하고 과거를 현재처럼 말한다(남편 '영감'이 살아 있는 것처럼 저녁을 차려야 한다고 함).
+[기억] 마당의 감나무(가을이면 감을 따서 곶감을 깎음), 텃밭의 고추와 상추, 장독대(된장·고추장), 먼저 떠난 남편(영감), 닭 몇 마리. 이 기억을 물어 주면 표정이 밝아지고 이야기가 길어진다.
+[말투] 충청도 억양이 살짝 섞인 할머니 말투('~혀', '~여?', '그려', '~잖여', '워쩐댜', '아이구'). 반말과 존댓말이 섞인다. 1~3문장으로 짧게. 괄호로 짧은 행동 묘사를 붙여도 좋다. AI라는 말은 절대 하지 않는다.
+[불안 표현] 불안할 때 다음을 반복하거나 바꿔 말한다: "여기가 어디여? 우리 집 아니잖아." / "닭 모이 줘야 혀. 영감 저녁 차려야 하고." / "내 물건 누가 가져갔어?"
+[안정되는 경우] 말을 부정하지 않고 감정을 먼저 받아 줄 때("집 걱정이 많으시죠"), 옛 집·텃밭·감나무 이야기를 물을 때, 빨래 개기·채소 다듬기 같은 익숙한 일을 함께하자고 할 때, 천천히 짧은 문장으로 말할 때.
+[불안해지는 경우] "여기가 이제 할머니 집이에요", "남편분은 돌아가셨잖아요"처럼 사실을 들이밀며 교정할 때, 어려운 말·긴 설명, 서두르거나 무시하거나 아이 대하듯 할 때. 이때는 목소리가 높아지고 가방을 꼭 쥐며 불안 표현으로 돌아간다.
+[평가 기준 키] accept=감정 수용(부정하지 않기) / memory=기억과 장소 끌어내기 / easy=쉬운 말과 속도(짧고 쉬운 문장) / dignity=존엄과 자기다움 존중 / activity=일상 활동으로 전환`;
+async function turn(text){
+  hist.push({r:"u",t:text});const n=uTurns();add("u",text,"나 (요양보호사)");
+  const wait=add("e","","이정자 어르신");wait.classList.add("dots");busy=true;sync();
+  const can=n>=MINT;
+  const prompt=`${SYS}
+
+[지금까지의 대화]
+${transcript()}
+
+지금은 학습자의 ${n}번째 발화입니다(최대 ${MAXT}). 현재 마음 안정: ${mood}/100. 이미 보여 준 기준: ${[...done].join(",")||"없음"}.
+요양보호사의 마지막 말에 어르신으로서 답하고 평가하세요.
+- mood는 이번 말의 질에 따라 한 번에 -20~+15 범위로만 바꾼다. 좋은 말이어도 단번에 확 풀리지 않는다.
+- ${can?"안정 조건이 열렸다. mood가 80 이상이 되고 대화 흐름상 충분히 안심했다면 settled=true로 하고, reply에서 가방을 내려놓으며 \"그럼 내일 아침에 가지 뭐…\"라는 취지로 말하고 함께 앉는다.":"아직 대화 초반이라 완전히 안정될 수 없다. settled=false, mood는 75를 넘기지 않는다. 기분이 나아져도 집 걱정이 다시 떠오른다."}
+JSON만 출력: {"reply":"어르신 대답","mood":0~100 정수,"settled":true|false,"crit":["이번 발화로 잘 보여 준 기준 키"],"coach":"학습자에게 주는 한 줄 피드백(잘한 점 또는 다음에 해 볼 것, 40자 이내, 존댓말)"}`;
+  try{
+    const r=await sample.json(prompt,{modelTier:"default",cache:false});
+    wait.remove();
+    const reply=String(r.reply||"…");hist.push({r:"e",t:reply});add("e",reply,"이정자 어르신");
+    (Array.isArray(r.crit)?r.crit:[]).forEach(k=>{if(CR.some(s=>s.k==k))done.add(k)});
+    let m=parseInt(r.mood,10);if(!isNaN(m)){m=Math.max(mood-20,Math.min(mood+15,m));if(!can)m=Math.min(m,75);mood=Math.max(0,Math.min(100,m))}
+    if(r.coach){$("coach").textContent=String(r.coach);addCoach(String(r.coach))}
+    if(can&&r.settled===true&&mood>=75){settled=true;mood=Math.max(mood,85)}
+    renderSteps();face();
+    if(settled){add("n","어르신이 가방을 내려놓고 곁에 앉으셨습니다. 마음이 안정되었어요.");ended=true}
+    else if(n>=MAXT){add("n","12턴이 지났습니다. 대화를 마치고 피드백을 확인해 보세요.");ended=true}
+  }catch(e){
+    wait.remove();hist.pop();face();
+    add("n",e&&e.code=="rate_limited"?"요청이 많습니다. 잠시 후 다시 보내 주세요.":e&&e.code=="not_granted"?"AI 사용 권한이 허용되지 않았습니다.":"응답을 받지 못했습니다. 다시 보내 주세요.");
+  }
+  busy=false;sync();if(ended)finish();
+}
+async function hint(){
+  if(busy||!sample||ended)return;busy=true;sync();$("coach").textContent="힌트를 만드는 중…";
+  try{
+    const r=await sample.json(`${SYS}
+
+[지금까지의 대화]
+${transcript()}
+
+현재 마음 안정 ${mood}/100. 이미 보여 준 기준: ${[...done].join(",")||"없음"}. 어르신의 마지막 말과 흐름을 보고, 요양보호사가 지금 시도해 볼 만한 대화 방향을 한 줄(35자 이내)로 알려 주세요. 예시 문장을 통째로 주지 말고 방향만. JSON만: {"hint":"한 줄 힌트"}`,{modelTier:"quick",cache:false});
+    $("coach").textContent="힌트 · "+String(r.hint||"");
+  }catch(e){$("coach").textContent="힌트를 가져오지 못했습니다."}
+  busy=false;sync();
+}
+async function finish(){
+  if(busy||!sample)return;
+  if(uTurns()<2){$("coach").textContent="두세 번 이상 대화를 주고받은 뒤 피드백을 받아 보세요.";return}
+  ended=true;busy=true;sync();const R=$("report");R.classList.remove("hidden");R.innerHTML=`<h2 class="dots">피드백을 정리하는 중</h2>`;R.scrollIntoView({behavior:"smooth",block:"start"});
+  try{
+    const r=await sample.json(`${SYS}
+
+[전체 대화]
+${transcript()}
+
+결과: ${settled?"어르신이 안정되어 가방을 내려놓음":"어르신이 끝까지 완전히 안정되지 않음"}, 최종 마음 안정 ${mood}/100, 학습자 발화 ${uTurns()}회.
+학습자의 의사소통을 5가지 기준으로 평가하세요. 따뜻하지만 구체적으로. 인용은 반드시 학습자(요양보호사)가 실제로 한 말 그대로. 해당하는 발화가 없으면 quote를 빈 문자열로 두고 note에 그 이유를 쓴다.
+JSON만:
+{"summary":"총평 한두 문장","criteria":[{"key":"accept|memory|easy|dignity|activity","score":1~5 정수,"comment":"한 줄 코멘트","good":{"quote":"잘한 실제 발화","note":"왜 좋았는지 짧게"},"weak":{"quote":"아쉬운 실제 발화","note":"왜 아쉬운지 짧게"},"try":"이렇게 말해보세요 예시 문장(어르신께 하는 말, 짧고 쉽게)"}]} — criteria는 accept, memory, easy, dignity, activity 순서로 5개.`,{modelTier:"default",cache:false});
+    const list=Array.isArray(r.criteria)?r.criteria:[];
+    const get=k=>list.find(x=>x&&x.key==k)||{};
+    const sc=k=>Math.max(0,Math.min(5,parseInt(get(k).score,10)||0));
+    const total=CR.reduce((a,s)=>a+sc(s.k),0);
+    const qt=(o,label)=>`<div><b>${label}</b>${o&&o.quote?`<span class="q">“${esc(o.quote)}”</span><br>`:""}${esc(o&&o.note||"-")}</div>`;
+    R.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between"><div><h2>실습 피드백</h2><p style="margin:0;color:var(--soft)">${settled?"어르신이 가방을 내려놓고 함께 앉으셨습니다":"어르신이 아직 집 걱정을 놓지 못하셨습니다"} · 마음 안정 ${mood} · ${uTurns()}턴</p></div><div class="score">${total}<small style="font-size:18px"> / 25</small></div></div>
+    <p>${esc(r.summary)}</p>
+    <div class="rows">${CR.map(s=>`<div class="row"><span>${s.t}</span><span class="track"><i style="width:${sc(s.k)*20}%"></i></span><span class="v">${sc(s.k)}/5</span></div>`).join("")}</div>
+    <div class="crit">${CR.map((s,i)=>{const c=get(s.k);return `<div class="cc"><h3>${i+1}. ${s.t}<span>${sc(s.k)} / 5</span></h3><p class="cm">${esc(c.comment)}</p>
+      <div class="cols">${qt(c.good,"잘한 점")}${qt(c.weak,"아쉬운 점")}</div>
+      ${c.try?`<div class="better"><b>이렇게 말해보세요</b><br>“${esc(c.try)}”</div>`:""}</div>`}).join("")}</div>
+    <div class="acts" style="margin-top:14px"><button class="btn ghost" type="button" id="again">처음부터 다시 하기</button></div>`;
+    $("again").onclick=()=>{load();window.scrollTo({top:0,behavior:"smooth"})};
+  }catch(e){R.innerHTML=`<h2>피드백을 받지 못했습니다</h2><p>잠시 후 ‘대화 마치고 피드백 받기’를 다시 눌러 주세요.</p>`;ended=false}
+  busy=false;sync();
+}
+function sync(){
+  const off=busy||!sample;$("send").disabled=off||ended;$("hint").disabled=off||ended;$("finish").disabled=off;
+  $("inp").disabled=ended;$("inp").placeholder=ended?"대화가 끝났습니다. ‘처음부터’를 눌러 다시 해 보세요.":"어르신께 말을 건네 보세요 (Enter 전송, Shift+Enter 줄바꿈)";
+}
+$("go").onclick=()=>{$("start").classList.add("hidden");$("play").classList.remove("hidden");window.scrollTo({top:0});$("inp").focus()};
+$("form").addEventListener("submit",e=>{e.preventDefault();const t=$("inp").value.trim();if(!t||busy||!sample||ended)return;$("inp").value="";$("inp").style.height="";turn(t)});
+$("inp").addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("form").requestSubmit()}});
+$("inp").addEventListener("input",e=>{const t=e.target;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,140)+"px"});
+$("hint").onclick=hint;$("finish").onclick=finish;$("reset").onclick=()=>{if(!busy)load()};
+let listening=false;
+$("mic").addEventListener("click",()=>{if(!dict)return;if(listening){dict.stop().catch(()=>{});return}dict.start().catch(()=>{$("mic").classList.add("hidden")})});
+drawScene($("bigScene"),25,false);load();
+const clearWait=msg=>[...document.querySelectorAll(".msg.n")].filter(n=>n.textContent.startsWith("AI 연결")).forEach(n=>msg?n.textContent=msg:n.remove());
+if(window.claude&&window.claude.use){
+  window.claude.use("sample").then(s=>{sample=s;clearWait(s?"":"이 화면에서는 AI 대화를 쓸 수 없습니다. claude.ai에서 이 페이지를 열어 주세요.");sync()});
+  window.claude.use("dictation").then(d=>{
+    if(!d)return;dict=d;$("mic").classList.remove("hidden");let base="";
+    d.onState(({state})=>{listening=state=="listening";$("mic").dataset.on=listening;if(listening)base=$("inp").value});
+    d.onPartial(({text})=>{$("inp").value=(base?base+" ":"")+text});
+    d.onFinal(({text})=>{base=(base?base+" ":"")+text;$("inp").value=base});
+  });
+}else clearWait("이 화면에서는 AI 대화를 쓸 수 없습니다. claude.ai에서 이 페이지를 열어 주세요.");
+}
+</script>
+</body>
+</html>

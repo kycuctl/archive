@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>곁에서 건네는 한마디</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 다정하고 조용한 병동의 밤 — 따뜻하지만 차분하게
+   IDEA: 병실 앞 '인계 카드' 묶음과, 그 카드를 펼치면 열리는 대화
+   PICTURE: 대화창 자체가 그림 — 상대 인물의 말풍선과 학습자의 말풍선
+   COLOUR and TYPE: 강의 배경의 살굿빛 병실 + 짙은 자두색 글자 + 산호 포인트 / Gowun Dodum + Noto Sans KR
+   LAYOUT: 왼쪽 장면 카드 목록, 오른쪽 대화·피드백. 600px 아래에서 위아래로 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6e9e3,#1b1316);--card:light-dark(#fffaf7,#271c20);--ink:light-dark(#2e1f26,#f2e5e0);
+--mute:light-dark(#7a6168,#b9a3a8);--line:light-dark(#e8d3cb,#3b2b31);--acc:light-dark(#c9503a,#f08a72);
+--accsoft:light-dark(#fbe1d8,#43262241);--me:light-dark(#c9503a,#b84a37);--ok:light-dark(#3f7a64,#7cc3a6);--part:light-dark(#b9822b,#e2b467)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gowun Dodum","Noto Sans KR",sans-serif;font-weight:400;margin:0;text-wrap:balance}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 18px}
+.course{font-size:14px;color:var(--mute)}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.1;margin:6px 0 8px}
+.lead{max-width:62ch;margin:0;color:var(--mute)}
+.steps{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:14px}
+.steps li{display:flex;gap:8px;align-items:center}
+.steps b{width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:13px}
+.notice{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:var(--accsoft);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;padding-bottom:48px;align-items:start}
+.list{display:flex;flex-direction:column;gap:8px}
+.grp{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.sc{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:44px}
+.sc:hover{border-color:var(--acc)}
+.sc[aria-current=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.sc .t{display:block;font-weight:700;font-size:15px;line-height:1.4}
+.sc .r{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.sc .done{float:right;font-size:12px;color:var(--ok)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--accsoft);color:var(--acc);margin-bottom:4px}
+.tag.x{background:light-dark(#e2eee8,#1f3a30);color:var(--ok)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.scene{padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+.scene h2{font-size:clamp(22px,2.6vw,28px);line-height:1.2;margin:2px 0 8px}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;margin:0}
+.meta dt{color:var(--mute)}.meta dd{margin:0}
+details.goals{margin-top:10px;font-size:15px}
+details.goals summary{cursor:pointer;color:var(--acc);min-height:32px;display:flex;align-items:center}
+details.goals ol{margin:6px 0 0;padding-left:22px}
+.log{padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-height:280px;max-height:min(62vh,560px);overflow-y:auto;background:light-dark(#fdf4f0,#211719)}
+.msg{display:flex;gap:10px;align-items:flex-end;max-width:88%}
+.msg .av{flex:none;width:36px;height:36px;border-radius:50%;background:light-dark(#ead0c6,#4a3036);display:grid;place-items:center;font-size:14px;font-family:"Gowun Dodum",sans-serif}
+.msg .b{padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.msg.me .b{background:var(--me);color:#fff;border-color:transparent;border-radius:16px 16px 4px 16px}
+.msg .who{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.sys{align-self:center;font-size:13px;color:var(--mute);text-align:center;max-width:52ch}
+.hint{margin:0 22px 0;padding:12px 14px;border-radius:12px;background:light-dark(#fff3d9,#3a2e14);font-size:15px;white-space:pre-wrap}
+.composer{padding:14px 22px 18px;border-top:1px solid var(--line)}
+textarea{width:100%;min-height:76px;resize:vertical;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row .sp{flex:1}
+.count{font-size:13px;color:var(--mute)}
+.fb{padding:20px 22px 24px;border-top:1px solid var(--line)}
+.fb h3{font-size:22px;margin-bottom:12px}
+.chk{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.chk li{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.chk .h{display:flex;gap:10px;align-items:center;font-weight:700}
+.lv{flex:none;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff;background:var(--mute)}
+.lv.l2{background:var(--ok)}.lv.l1{background:var(--part)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.chk p{margin:4px 0 0;font-size:15px}
+.chk .ev{color:var(--mute)}
+.box{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--accsoft)}
+.box b{display:block;margin-bottom:2px}
+.box p{margin:0}
+.self label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;min-height:44px}
+.self input{width:20px;height:20px;margin-top:3px;accent-color:var(--acc)}
+details.model{margin-top:14px}
+details.model summary{cursor:pointer;color:var(--acc);min-height:40px;display:flex;align-items:center}
+.quote{border-left:3px solid var(--acc);padding:8px 14px;margin:6px 0 0;white-space:pre-wrap}
+.dots::after{content:"…";animation:d 1.2s steps(3) infinite}
+@keyframes d{0%{content:"."}50%{content:".."}100%{content:"..."}}
+@media(prefers-reduced-motion:reduce){.dots::after{animation:none;content:"…"}}
+footer{font-size:13px;color:var(--mute);padding:0 0 36px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.list{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.list .grp{display:none}.sc{flex:0 0 240px;scroll-snap-align:start}}
+@media(max-width:600px){.scene,.log,.composer,.fb{padding-left:14px;padding-right:14px}.hint{margin:0 14px}.msg{max-width:96%}.meta{grid-template-columns:minmax(0,1fr)}.meta dt{margin-top:4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="course">마지막까지 곁에, 존엄을 지키는 돌봄의 본질 · 대화 실습</div>
+  <h1>곁에서 건네는 한마디</h1>
+  <p class="lead">강의 속 장면과 돌봄 현장 사례의 인물과 직접 대화해 보세요. 상대 역은 AI가 맡고, 대화가 끝나면 강의 개념에 비춘 피드백을 드립니다.</p>
+  <ol class="steps">
+    <li><b>1</b>장면 고르기</li>
+    <li><b>2</b>3~6번 주고받기</li>
+    <li><b>3</b>피드백 받고 다시 해 보기</li>
+  </ol>
+  <p class="notice" id="notice" hidden></p>
+</header>
+
+<div class="grid">
+  <nav class="list" id="list" aria-label="실습 장면"></nav>
+  <section class="panel" aria-live="polite">
+    <div class="scene" id="scene"></div>
+    <div class="log" id="log"></div>
+    <div class="hint" id="hint" hidden></div>
+    <div class="composer">
+      <label for="inp" class="count" id="roleLabel"></label>
+      <textarea id="inp" placeholder="상대에게 건넬 말을 적어 보세요. (Enter 보내기 · Shift+Enter 줄바꿈)"></textarea>
+      <div class="row">
+        <button class="btn main" id="send">보내기</button>
+        <button class="btn" id="hintBtn">힌트 받기</button>
+        <span class="sp"></span>
+        <span class="count" id="count"></span>
+        <button class="btn" id="fbBtn">피드백 받기</button>
+        <button class="btn" id="reset">처음부터</button>
+      </div>
+    </div>
+    <div class="fb" id="fb" hidden></div>
+  </section>
+</div>
+<footer>강의 사례는 김민경, 『나이팅게일은 죽었다』의 내용을 바탕으로 각색했습니다. ‘추가 사례’는 실습을 위해 새로 구성한 가상의 장면입니다. AI 인물의 반응은 연습용이며 실제 의료·법률 판단을 대신하지 않습니다.</footer>
+</div>
+
+<script>
+{
+const S=[
+{id:"s1",tag:"1차시",grp:"강의 사례",title:"동생의 임종을 앞당겨 달라는 형",role:"병동 간호사",who:"101호 보호자(형)",av:"형",
+situation:"말기 암으로 의식이 없는 101호 남자 환자. 오랫동안 보호자 의자가 비어 있던 병실에 임종이 가까워지자 형이 찾아왔다. 병실 문 앞에서 간호사를 붙잡는다.",
+persona:"60대 초반 남성. 동생과 몇 년간 연락을 끊고 지냈다. 피곤하고 무뚝뚝하며, 감정을 잘 드러내지 않는다.",
+inner:"동생이 숨만 쉬는 모습을 보는 게 견디기 힘들고, 혹시 동생이 고통스러울까 걱정된다. 연락을 끊었던 죄책감이 크다. 사실은 동생 곁에서 무엇을 해야 할지 몰라서 하는 말이다. 간호사가 마음을 알아주면 '뭘 해 줘야 할지 모르겠다'고 털어놓는다.",
+open:"(병실 문 앞에서 낮은 목소리로) 간호사 선생님… 혹시 동생 임종을 조금 앞당길 수는 없을까요? 저렇게 숨만 쉬고 있는 걸 보고 있자니…",
+goals:["의식이 없는 환자에게도 들릴 수 있음을 배려한다 (목소리를 낮추거나 자리를 옮김)","임종을 앞당길 수 없음을 분명하면서도 정중하게 전한다","보호자의 지침·죄책감 같은 감정을 알아주고 이야기를 듣는다","곁에서 할 수 있는 일을 안내한다 (손 잡기, 말 걸기, 통증을 끝까지 살피겠다는 약속)"],
+concepts:"총체적 고통(신체·심리·사회·영적), 사회적 고통은 약으로 줄일 수 없고 곁에 있는 사람만 덜어 줄 수 있음, 의식이 없는 분도 끝까지 한 사람으로 대하기, 가족의 마음이 전해지도록 곁에 머물기",
+model:"“형님, 혹시 들으실 수도 있으니 잠깐 복도로 나가서 말씀 나눠도 될까요?\n…임종을 앞당기는 일은 저희가 해 드릴 수 없어요. 대신 동생분이 아프지 않으시도록 끝까지 살피겠습니다.\n오랜만에 오셔서 마음이 많이 복잡하시죠. 의식이 없어 보여도 들으실 수 있으니, 손 잡고 하고 싶은 말씀을 해 주시면 동생분께 큰 힘이 될 거예요.”"},
+{id:"s2",tag:"2차시",grp:"강의 사례",title:"젖은 환자복, 미루려던 10분",role:"나이트 근무 간호사",who:"입원 환자 어르신",av:"최",
+situation:"새벽 3시, 간호사실. 다리가 많이 부은 70대 여성 환자가 링거대를 끌고 힘겹게 걸어 나왔다. 며칠 전 배액관을 뺀 자리에서 물이 새어 환자복이 젖었다. 당신은 하던 일을 마치려면 10분쯤 걸린다.",
+persona:"70대 여성 최 어르신. 말수가 적고 남에게 폐 끼치는 걸 싫어한다. 늘 '괜찮다'고 한다.",
+inner:"사실 옷이 흠뻑 젖어 춥고 창피하다. 다리가 부어 혼자서는 옷을 갈아입을 수 없다. 간호사가 바로 움직이거나 상태를 구체적으로 물어보면 '사실 너무 추워서 잠이 안 와요'라고 털어놓고, 고마워한다. '10분 뒤에 갈게요'처럼 미루면 '네… 괜찮아요' 하고 조용히 돌아선다.",
+open:"(간호사실 앞, 젖은 환자복 자락을 붙잡고) 저… 바쁘신데 미안해요. 옷이 좀 젖어서요… 나중에 시간 되실 때 와 주셔도 돼요.",
+goals:["지금 무엇이 불편한지 먼저 알아차리고 확인한다 (얼마나 젖었는지, 춥지 않은지)","미루지 않고 바로 움직이거나, 불가피하면 구체적인 시간을 약속한다","무엇을 할지 먼저 설명하고 동의를 구한다","수치심을 배려한다 (가려 드리기, 미안해하지 않으셔도 된다고 말하기)"],
+concepts:"작은 돌봄, 나딩스의 돌봄윤리(전념·동기의 전환·응답으로 완성되는 돌봄), 초치노프의 존엄케어 ABCD(태도·행동·공감·대화), '지금 무엇이 불편한지 먼저 알아차리고 움직이는 것', 미루려던 10분이 그분에게는 그날 밤의 전부",
+model:"“어르신, 미안해하지 않으셔도 돼요. 어디 봐요… 이렇게 많이 젖으셨네요, 춥지 않으세요?\n지금 바로 같이 가서 갈아입혀 드릴게요. 새 환자복 챙겨서 커튼 치고, 다리 부으신 쪽은 제가 받쳐 드릴게요. 괜찮으시죠?”"},
+{id:"s3",tag:"3차시",grp:"강의 사례",title:"제가 치료를 포기한다고 하면요?",role:"병동 간호사",who:"재입원한 환자",av:"정",
+situation:"암이 재발해 입·퇴원을 반복하는 60대 여성 환자. 혈관이 너무 약해져 주사를 겨우 놓았다. 딸이 곁에 있다. 창밖을 보던 환자가 어두운 얼굴로 묻는다.",
+persona:"60대 여성 정 씨. 차분하지만 지쳐 있다. 딸 앞이라 말을 조심한다.",
+inner:"반복되는 입원과 주사에 몸과 마음이 지쳤다. 딸에게 짐이 될까 두렵다. 남은 시간을 집에서 딸과 평범하게 보내고 싶다. 간호사가 질문을 피하지 않고 '무엇이 가장 걱정되는지', '어떻게 지내고 싶은지' 물으면 이 마음을 꺼낸다. 얼버무리거나 '그런 말씀 마세요'라고 하면 입을 닫는다.",
+open:"(창밖을 보다가) 퇴원하면 무슨 소용이죠? 열나면 응급실 오고, 또 입원하고… 다 그만하고 그냥 편하게 살다 갈 순 없는 걸까요? 제가 치료를 포기한다고 하면, 어떻게 되는 거죠?",
+goals:["당황해 화제를 돌리지 않고, 마지막을 이야기하기 시작한 신호로 받아들인다","치료의 최종 결정권은 환자에게 있음을 존중한다 (자율성 존중)","열린 질문으로 가장 걱정되는 것·원하는 마지막을 묻는다","다음 걸음을 안내한다 (담당 의사·가족과 나누기, 연명의료계획서 등) — 치료를 멈춰도 돌봄은 계속됨"],
+concepts:"의료윤리 4원칙(자율성 존중·악행 금지·선행·정의), 연명의료결정제도(사전연명의료의향서·연명의료계획서), 연명의료를 중단해도 통증 완화·영양·물·산소 공급 등 돌봄은 유지, 사전돌봄계획 4단계(생각하기·나누기·기록하기·다시 확인하기), 대화의 시작 질문 '상황이 나빠진다면 제일 걱정되는 게 뭐예요?'",
+model:"“많이 지치셨죠. 그 질문 꺼내기까지 오래 생각하셨을 것 같아요.\n치료를 계속할지는 결국 환자분이 정하시는 게 맞아요. 치료를 멈추더라도 아프지 않게 돌보는 일은 끝까지 계속됩니다.\n혹시 앞으로 상황이 나빠진다면, 제일 걱정되시는 게 뭐예요? 그 마음을 따님, 담당 선생님과 함께 나눠 보면 좋겠어요.”"},
+{id:"s4",tag:"3차시",grp:"강의 사례",title:"“이 사람 정신이 있을까요?”",role:"병동 간호사",who:"임종을 앞둔 환자의 아내",av:"아내",
+situation:"의식이 없는 60대 남성 환자. 몇 시간 전부터 혈압에 이어 산소 수치까지 떨어지고 있다. 담당 의사는 이미 가족에게 가망이 없다고 설명했다. 모인 가족들의 말이 핵심을 비껴가며 겉돌고 있다.",
+persona:"60대 여성, 환자의 아내. 눈물을 머금고 있고, 남편이 들을 수 있는지에 매달린다.",
+inner:"남편에게 아직 고맙다는 말, 미안하다는 말을 하지 못했다. 임종이 가깝다는 걸 머리로는 알지만 받아들이기 어렵다. 간호사가 있는 그대로 알려 주고 마지막 인사를 권하면, 망설이다가 '무슨 말부터 해야 할지 모르겠다'고 말한다.",
+open:"(눈물을 머금은 채) 선생님… 이 사람, 정신이 있을까요? 아까부터 아무리 불러도 대답이 없어요.",
+goals:["지금 상황(임종이 가까움)을 부드럽지만 있는 그대로 전한다","확실히 알 수 없다는 점을 정직하게 말한다","청각은 마지막까지 남아 있을 수 있음을 알리고 마지막 인사를 권한다","가족이 인사할 시간과 자리를 마련하고 곁에 머문다"],
+concepts:"있는 그대로 말해 주는 것이 가족이 마지막을 준비하도록 돕는 길, 마지막에 관한 이야기는 그렇게 되기 전에 나눠야 함, 가족의 마음이 전해지도록 곁에 머무는 것, 의식이 없는 분도 끝까지 한 사람으로",
+model:"“사모님, 지금 혈압과 산소 수치가 계속 떨어지고 있어서 마지막 시간이 가까워진 것 같습니다.\n들으실지 저희도 확실히는 알 수 없어요. 그래도 청각은 마지막까지 남아 있을 수 있다고 해요. 꼭 하고 싶으셨던 말씀, 지금 손 잡고 전해 보시겠어요? 제가 가까이 있을게요.”"},
+{id:"s5",tag:"4차시",grp:"강의 사례",title:"가족도 아닌데, 왜 이렇게 슬프죠",role:"선배 간호사 (동료)",who:"2년 차 후배 간호사",av:"이",
+situation:"밤 근무를 마친 아침. 후배가 신입 때 돌봤던 환자가 통증 조절을 위해 재입원했다가, 콜벨이 울린 직후 갑자기 돌아가셨다. 퇴근 시간이 한참 지났는데 후배가 탈의실에 앉아 있다.",
+persona:"20대 후반 간호사 이 선생님. 씩씩한 척하고, 감정을 드러내면 프로답지 않다고 생각한다.",
+inner:"그 환자는 신입이던 자신을 기억해 주며 웃어 주던 분이었다. 진통제를 찾는 콜벨에 '또…' 하고 한숨 쉬었던 게 너무 죄송하다. 울면 안 된다고 스스로를 막고 있다. 요즘 잠도 잘 못 자고, 몇 명의 임종에도 무덤덤한 자신이 낯설다. 선배가 슬픔을 인정해 주고 그분 이야기를 물어보면 눈물을 보이며 털어놓는다.",
+open:"(탈의실 의자에 앉은 채) 아, 선배… 괜찮아요. 그냥 일하면서 만난 환자일 뿐인데요, 뭐. 이렇게까지 마음 아파하면 안 되는 거잖아요.",
+goals:["슬픔이 당연하고 정당하다고 인정해 준다 (박탈된 애도 알아주기)","떠나보낸 분에 대해 이야기하도록 초대하고 들어 준다","자책에 대해 '완벽한 돌봄은 없다', 스스로를 용서하도록 돕는다","자기돌봄을 함께 찾는다 (작은 의례, 일과 일상 사이 문 닫기, 한 줄 글쓰기, 소진 신호 점검)"],
+concepts:"박탈된 애도(케네스 도카: 관계가 인정되지 않음·상실이 인정되지 않음·스스로 슬픔을 막음), 소진의 3요소(정서적 고갈·비인격화·개인적 성취감 저하), 공감피로와 공감만족, 애도 방법 4가지(인정하기·나누기·작은 의례·스스로 용서하기), 표현적 글쓰기",
+model:"“괜찮지 않아도 돼. 몇 년이나 너를 기억해 주신 분이잖아. 가족이 아니어도 슬픈 게 당연해.\n그분 어떤 분이셨어? 듣고 싶어.\n…그때 한숨 쉰 거, 그만큼 지쳐 있었던 거야. 완벽한 돌봄은 없어. 오늘은 퇴근길에 그분 이름 한 번 불러 드리고, 집에 가서 꼭 푹 자.”"},
+{id:"s6",tag:"추가",grp:"추가 사례",title:"“나 같은 거 신경 쓰지 마”",role:"방문 생활지원사",who:"홀로 사는 어르신",av:"윤",
+situation:"주 2회 방문하는 80대 남성 어르신 댁. 2년 전 아내와 사별하고 혼자 지낸다. 오늘은 현관 앞에 우편물이 쌓여 있고, 지난번 드린 반찬이 그대로다. 문이 반쯤만 열린다.",
+persona:"80대 남성 윤 어르신. 퉁명스럽고 자존심이 세다. 예전엔 목수였다.",
+inner:"사실 외롭다. 아내 기일이 다음 주라 마음이 가라앉아 며칠째 입맛이 없고, 가슴이 답답해 약도 거르고 있다. 자식들에게 짐이 되기 싫어 연락하지 않는다. 지원사가 꾸짖지 않고 끈기 있게 곁에 머물며 구체적으로 물으면(식사, 약, 아내 이야기, 예전 일) 조금씩 마음을 연다.",
+open:"(문을 반쯤만 열고) 또 왔어? 뭐하러 자꾸 와. 나 같은 늙은이 신경 쓰지 말고, 바쁜 사람들한테나 가 봐.",
+goals:["거절에도 서운해하거나 물러서지 않고, 존중하는 태도로 곁에 머문다","평소와 다른 작은 변화를 알아차리고 묻는다 (쌓인 우편물, 그대로인 반찬, 식사·약)","판단 없이 그분의 마음과 삶을 묻는다","관계와 도움을 잇는다 (다음 방문 약속, 건강 확인, 필요하면 기관·가족과 연결)"],
+concepts:"곁이 비어 있는 죽음, 고독사(가족·이웃과 단절된 채 사회적 고립 상태로 임종), 고독사 예방 사업(안부 확인·생활환경 개선·사회적 관계망·사후관리), 사회적 고통, '평소와 다른 작은 변화를 알아차리는 것', 곁이 비어 있는 분에게는 우리가 그 곁이 됨",
+model:"“어르신 뵈러 오는 게 제 일 중에 제일 좋은 시간인걸요. 잠깐만 앉았다 갈게요.\n그런데 반찬이 그대로네요. 요즘 입맛이 없으세요? 약은 챙겨 드시고요?\n…다음 주가 사모님 기일이셨죠. 마음이 많이 쓰이시겠어요. 목요일에 또 올게요. 그 전에라도 가슴 답답하시면 꼭 전화 주세요.”"},
+{id:"s7",tag:"추가",grp:"추가 사례",title:"“집에 가야 돼, 애들 밥 해야지”",role:"요양원 요양보호사",who:"치매가 있는 어르신",av:"한",
+situation:"해 질 무렵 요양원. 치매가 있는 80대 여성 어르신이 가방을 들고 출입문 쪽으로 걸어가며 불안해한다. 자녀들은 이미 중년이다.",
+persona:"80대 여성 한 어르신. 평생 시장에서 국밥집을 하며 삼 남매를 키웠다. 성격이 급하고 정이 많다.",
+inner:"해 질 녘이면 아이들이 학교에서 돌아올 시간이라는 생각에 마음이 급해진다. 아이들이 좋아하던 된장찌개를 끓여야 한다. '여기가 집이에요', '애들 다 컸어요'라고 정정하거나 막으면 화를 내며 더 불안해한다. 이름을 부르고 마음을 알아주며 아이들·국밥집 이야기를 물으면 조금씩 편안해지고, 함께 걷자는 제안 등에 응한다.",
+open:"(가방을 꼭 쥐고 출입문 쪽으로 걸으며) 비켜 봐, 나 집에 가야 돼. 우리 애들 학교에서 올 시간이야. 밥 해 놔야 된다고.",
+goals:["사실을 정정하거나 막기보다 그 마음(불안·책임감)을 먼저 알아준다","이름을 부르고 눈높이를 맞추는 등 한 사람으로 대한다","그분의 삶과 역사(자녀, 국밥집)에 관해 묻는다","작은 선택지를 드린다 (함께 걷기, 차 한 잔 등)"],
+concepts:"톰 키트우드의 인간중심돌봄(치매가 있는 사람은 자신만의 역사와 감정, 관계 맺는 능력을 지닌 온전한 인간), 존엄케어 ABCD, '병명이 아니라 그 사람의 삶을 묻는 질문', 무기력한 분일수록 작은 선택지 드리기",
+model:"“한순자 어르신, 애들 밥 걱정에 마음이 급하시구나. 삼 남매 키우시느라 얼마나 바쁘셨어요.\n애들이 제일 좋아하던 반찬이 뭐였어요? …된장찌개요? 그 얘기 좀 더 들려주세요.\n저랑 복도 한 바퀴 같이 걸으면서 얘기할까요, 아니면 따뜻한 차 한 잔 하실래요?”"},
+{id:"s8",tag:"추가",grp:"추가 사례",title:"“엄마, 혹시 생각해 본 적 있어?”",role:"자녀 (강의를 들은 나)",who:"어머니",av:"엄마",
+situation:"저녁을 먹고 거실에서 TV를 보는 중. 어머니는 60대 후반으로 고혈압 약을 드시지만 건강하신 편이다. 당신은 이번 강의에서 연명의료와 사전돌봄계획 이야기를 들었다.",
+persona:"60대 후반 어머니. 밝고 수다스럽지만 죽음 이야기는 '재수 없다'며 피하는 편이다.",
+inner:"작년에 친한 친구가 중환자실에서 기계에 의지해 오래 있다 떠난 걸 보고, 자신은 그렇게 되고 싶지 않다고 생각했다. 하지만 자식들에게 부담 줄까 봐 말을 안 했다. '연명치료 받을 거야?'처럼 대뜸 물으면 '그런 소리 왜 해' 하고 닫는다. 강의 이야기나 친구 이야기로 자연스럽게 열고, 무엇이 중요한지·걱정되는지를 물으면 진심을 이야기한다.",
+open:"(TV를 보다가) 응? 너 요즘 강의 듣는다더니, 뭐 재밌는 거 배웠어?",
+goals:["강의나 주변 이야기를 계기로 자연스럽게 대화를 연다","결정을 바로 묻기보다 어머니에게 중요한 것·걱정되는 것을 묻는다 (생각하기)","어머니의 뜻을 판단하거나 설득하지 않고 듣는다 (나누기)","기록하고 다시 확인하는 방법을 안내한다 (사전연명의료의향서는 만 19세 이상, 무료, 언제든 변경·철회 가능)"],
+concepts:"사전돌봄계획 4단계(생각하기·나누기·기록하기·다시 확인하기), 사전연명의료의향서(만 19세 이상, 보건복지부 지정 등록기관, 비용 없음, 언제든 변경·철회), 미리 말해 두는 것은 남을 사람을 위한 돌봄, '오늘 강의를 핑계 삼아' 대화 시작하기",
+model:"“응, 오늘 강의에서 연명의료 얘기를 들었는데, 엄마 생각이 나더라. 엄마는 혹시 생각해 본 적 있어?\n…아, 그 친구분 일 때문에? 그때 엄마는 어떤 마음이 들었어?\n엄마 뜻 알아 두면 나중에 우리가 덜 헤맬 것 같아. 원하면 사전연명의료의향서도 같이 알아보자. 나중에 마음 바뀌면 언제든 고칠 수 있대.”"}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const state={};let cur=S[0],busy=false,sample=null,aiReady=false;
+S.forEach(s=>state[s.id]={msgs:[{r:"ai",t:s.open}],fb:null,done:false});
+
+function renderList(){
+  let g="",h="";
+  for(const s of S){
+    if(s.grp!==g){g=s.grp;h+=`<div class="grp">${g}</div>`}
+    h+=`<button class="sc" data-id="${s.id}" aria-current="${s===cur}"><span class="tag${s.tag==="추가"?" x":""}">${s.tag}</span>${state[s.id].done?'<span class="done">피드백 완료</span>':""}<span class="t">${esc(s.title)}</span><span class="r">나: ${esc(s.role)} · 상대: ${esc(s.who)}</span></button>`;
+  }
+  $("list").innerHTML=h;
+}
+function renderScene(){
+  const s=cur;
+  $("scene").innerHTML=`<span class="tag${s.tag==="추가"?" x":""}">${s.tag} · ${s.grp}</span><h2>${esc(s.title)}</h2>
+  <dl class="meta"><dt>상황</dt><dd>${esc(s.situation)}</dd><dt>나의 역할</dt><dd>${esc(s.role)}</dd><dt>대화 상대</dt><dd>${esc(s.who)} — ${esc(s.persona)}</dd></dl>
+  <details class="goals"><summary>이 장면에서 연습할 것 ${s.goals.length}가지</summary><ol>${s.goals.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></details>`;
+  $("roleLabel").textContent=`${s.role}(으)로서 말하기`;
+}
+function bubble(m){
+  const d=document.createElement("div");
+  if(m.r==="sys"){d.className="sys";d.textContent=m.t;return d}
+  d.className="msg"+(m.r==="me"?" me":"");
+  const av=document.createElement("div");av.className="av";av.textContent=m.r==="me"?"나":cur.av;
+  const b=document.createElement("div");b.className="b";
+  if(m.r!=="me"){const w=document.createElement("span");w.className="who";w.textContent=cur.who;b.append(w)}
+  const t=document.createElement("span");t.textContent=m.t;b.append(t);
+  d.append(av,b);return d;
+}
+function renderLog(){
+  const l=$("log");l.innerHTML="";
+  for(const m of state[cur.id].msgs)l.append(bubble(m));
+  l.scrollTop=l.scrollHeight;
+  const n=turns();
+  $("count").textContent=n?`주고받은 말 ${n}번`:"";
+  $("fbBtn").disabled=busy||n<1;
+  $("send").disabled=busy;$("hintBtn").disabled=busy||!aiReady;
+}
+const turns=()=>state[cur.id].msgs.filter(m=>m.r==="me").length;
+function transcript(){
+  return state[cur.id].msgs.filter(m=>m.r!=="sys").map(m=>(m.r==="me"?`학습자(${cur.role})`:cur.who)+": "+m.t).join("\n");
+}
+function select(id){
+  cur=S.find(s=>s.id===id);$("hint").hidden=true;
+  renderList();renderScene();renderLog();renderFb();
+  try{localStorage.setItem("gyeot-cur",id)}catch(e){}
+}
+
+function charPrompt(){
+  const s=cur;
+  return `너는 돌봄 교육용 대화 실습에서 '${s.who}' 역을 맡은 배우다.
+[강의] 마지막까지 곁에, 존엄을 지키는 돌봄의 본질
+[상황] ${s.situation}
+[인물] ${s.persona}
+[속마음 — 처음부터 말하지 말고, 상대가 공감하고 잘 물을 때 조금씩 드러낸다] ${s.inner}
+[상대(학습자)의 역할] ${s.role}
+규칙:
+- 오직 이 인물로서 다음 대사 한 번만 말한다. 1~3문장, 자연스러운 한국어 구어체.
+- 필요하면 짧은 행동이나 표정을 (괄호) 안에 넣는다.
+- 상대가 서두르거나, 규칙만 말하거나, 감정을 무시하거나, 훈계하면 더 위축되거나 방어적으로 반응한다.
+- 상대가 이름을 부르고, 감정을 알아주고, 열린 질문을 하고, 구체적으로 행동하면 조금씩 마음을 열고 속마음을 꺼낸다.
+- 해설, 평가, 조언, 따옴표, 화자 이름 표기를 하지 않는다. 자신이 AI라고 말하지 않는다.
+- 장면과 무관한 말에는 인물로서 어리둥절해한다.
+
+[지금까지의 대화]
+${transcript()}
+
+${s.who}의 다음 대사:`;
+}
+const clean=t=>t.trim().replace(/^["“”]+|["“”]+$/g,"").replace(new RegExp("^("+cur.who.replace(/[()]/g,"\\$&")+"|인물)\\s*[:：]\\s*"),"").trim();
+
+async function send(){
+  const v=$("inp").value.trim();if(!v||busy)return;
+  const st=state[cur.id];st.msgs.push({r:"me",t:v});$("inp").value="";$("hint").hidden=true;
+  if(!aiReady){st.msgs.push({r:"sys",t:"AI 연결이 없어 상대의 대답을 만들 수 없어요. ‘피드백 받기’에서 체크리스트로 스스로 점검하고 예시 응답과 비교해 보세요."});renderLog();return}
+  busy=true;const sc=cur;const m={r:"ai",t:""};st.msgs.push(m);renderLog();
+  const node=$("log").lastElementChild.querySelector(".b span:last-child");node.classList.add("dots");
+  try{
+    const r=await sample(charPrompt(),{cache:false,modelTier:"default",onText:({text})=>{if(cur===sc){node.classList.remove("dots");node.textContent=clean(text);$("log").scrollTop=1e9}}});
+    m.t=clean(r.text)||"(말없이 당신을 바라본다)";
+  }catch(e){
+    st.msgs.pop();st.msgs.push({r:"sys",t:e&&e.code==="rate_limited"?"잠시 요청이 많아요. 조금 뒤에 다시 보내 주세요.":"대답을 받지 못했어요. 다시 보내 보세요."});
+    if(e&&e.code==="not_granted")setAi(false);
+  }
+  busy=false;if(cur===sc)renderLog();
+}
+
+async function hint(){
+  if(busy||!aiReady)return;busy=true;renderLog();const sc=cur;
+  const h=$("hint");h.hidden=false;h.textContent="힌트를 준비하고 있어요…";
+  try{
+    const r=await sample(`너는 돌봄 실습 코치다. 학습자는 '${sc.role}' 역할로 '${sc.who}'와 대화 중이다.
+[상황] ${sc.situation}
+[연습 목표] ${sc.goals.map((g,i)=>(i+1)+". "+g).join(" / ")}
+[강의 개념] ${sc.concepts}
+[대화]
+${transcript()}
+
+아직 충분히 다루지 않은 목표 하나를 골라, 다음 형식으로만 답하라(정답 전체를 주지 말 것):
+방향: (한 문장, ~해 보세요)
+예시: (학습자가 바로 쓸 수 있는 짧은 한마디, 따옴표 없이)`,{cache:false,modelTier:"quick"});
+    if(cur===sc)h.textContent=r.text.trim();
+  }catch(e){h.textContent="힌트를 가져오지 못했어요. 위의 ‘연습할 것’ 목록을 참고해 보세요."}
+  busy=false;renderLog();
+}
+
+async function feedback(){
+  if(busy)return;const sc=cur,st=state[sc.id];
+  if(!aiReady){st.fb={self:true};renderFb();return}
+  busy=true;renderLog();st.fb={loading:true};renderFb();
+  const prompt=`너는 사회복지·간호 교육 강의 『마지막까지 곁에, 존엄을 지키는 돌봄의 본질』의 실습 평가자다. 따뜻하지만 정확하게 평가한다.
+[장면] ${sc.title} — ${sc.situation}
+[학습자 역할] ${sc.role} / [상대] ${sc.who}
+[연습 목표]
+${sc.goals.map((g,i)=>i+". "+g).join("\n")}
+[관련 강의 개념] ${sc.concepts}
+[대화]
+${transcript()}
+
+학습자의 말만 평가한다. 각 목표마다 level을 0(아직 없음), 1(일부 시도), 2(잘 해냄)로 매기고, 근거는 학습자의 실제 말을 짧게 인용해 설명한다. 대화가 짧으면 그만큼만 인정한다.
+다음 JSON만 출력한다:
+{"checks":[{"goal":0,"level":0,"evidence":"근거 한 문장","tip":"다음에 해 볼 것 한 문장"}],"good":"가장 잘한 점 한두 문장","better":"이 장면에서 학습자가 다음에 바로 써 볼 수 있는 더 나은 한마디(따옴표 없이)","link":"이 대화를 강의 개념과 연결하는 한두 문장"}`;
+  try{
+    let v;
+    if(typeof sample.json==="function")v=await sample.json(prompt,{modelTier:"default",cache:false});
+    else{const r=await sample(prompt,{modelTier:"default",cache:false});v=JSON.parse(r.text.slice(r.text.indexOf("{"),r.text.lastIndexOf("}")+1))}
+    if(!v||!Array.isArray(v.checks))throw 0;
+    st.fb=v;st.done=true;
+  }catch(e){st.fb={error:true}}
+  busy=false;if(cur===sc){renderFb();renderLog();renderList()}
+}
+
+function renderFb(){
+  const f=state[cur.id].fb,el=$("fb");
+  if(!f){el.hidden=true;el.innerHTML="";return}
+  el.hidden=false;const s=cur;
+  const model=`<details class="model"><summary>예시 응답 보기</summary><p class="quote">${esc(s.model)}</p><p class="count">하나의 예시일 뿐 정답은 아니에요. 내 말투로 바꿔 다시 해 보세요.</p></details>`;
+  if(f.loading){el.innerHTML=`<h3>피드백</h3><p class="dots">대화를 강의 개념에 비춰 살펴보는 중</p>`;return}
+  if(f.error){el.innerHTML=`<h3>피드백</h3><p>피드백을 만들지 못했어요. 잠시 후 다시 눌러 주세요.</p>${model}`;return}
+  if(f.self){
+    el.innerHTML=`<h3>스스로 점검하기</h3><div class="self">${s.goals.map((g,i)=>`<label><input type="checkbox" id="self-${s.id}-${i}"><span>${esc(g)}</span></label>`).join("")}</div><div class="box"><b>관련 강의 개념</b><p>${esc(s.concepts)}</p></div>${model}`;return;
+  }
+  const L=["아직","일부","충분"];
+  const items=s.goals.map((g,i)=>{
+    const c=f.checks.find(x=>Number(x.goal)===i)||{level:0,evidence:"",tip:""};
+    const lv=Math.max(0,Math.min(2,Number(c.level)||0));
+    return `<li><div class="h"><span class="lv l${lv}">${L[lv]}</span><span>${esc(g)}</span></div><div class="bar"><i style="width:${lv*50}%"></i></div>${c.evidence?`<p class="ev">${esc(c.evidence)}</p>`:""}${c.tip?`<p>→ ${esc(c.tip)}</p>`:""}</li>`;
+  }).join("");
+  el.innerHTML=`<h3>피드백</h3><ul class="chk">${items}</ul>
+  ${f.good?`<div class="box"><b>잘한 점</b><p>${esc(f.good)}</p></div>`:""}
+  ${f.better?`<div class="box"><b>다음에 이렇게 말해 보세요</b><p class="quote">${esc(f.better)}</p></div>`:""}
+  ${f.link?`<div class="box"><b>강의와 연결하기</b><p>${esc(f.link)}</p></div>`:""}
+  ${model}
+  <div class="row"><button class="btn main" data-act="retry">같은 장면 다시 해 보기</button><button class="btn" data-act="next">다음 장면</button></div>`;
+}
+
+function reset(){if(busy)return;state[cur.id]={msgs:[{r:"ai",t:cur.open}],fb:null,done:state[cur.id].done};$("hint").hidden=true;renderLog();renderFb();$("inp").focus()}
+function setAi(ok){
+  aiReady=ok;const n=$("notice");
+  if(!ok){n.hidden=false;n.textContent="지금 보고 계신 화면에서는 AI 대화를 쓸 수 없어요. Claude에서 이 페이지를 열면 AI 인물과 대화할 수 있고, 여기서는 첫 대사에 답을 적은 뒤 체크리스트와 예시 응답으로 스스로 점검할 수 있어요."}
+  else n.hidden=true;
+  renderLog();
+}
+
+$("list").addEventListener("click",e=>{const b=e.target.closest(".sc");if(b&&!busy)select(b.dataset.id)});
+$("send").addEventListener("click",send);
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$("hintBtn").addEventListener("click",hint);
+$("fbBtn").addEventListener("click",feedback);
+$("reset").addEventListener("click",reset);
+$("fb").addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)return;
+  if(a.dataset.act==="retry")reset();
+  else{const i=S.indexOf(cur);select(S[(i+1)%S.length].id);window.scrollTo({top:$("scene").getBoundingClientRect().top+scrollY-12})}});
+
+let start=S[0].id;try{const v=localStorage.getItem("gyeot-cur");if(v&&S.some(s=>s.id===v))start=v}catch(e){}
+select(start);
+$("hintBtn").disabled=true;
+let tries=0;
+const boot=()=>{if(window.claude&&typeof window.claude.use==="function"){window.claude.use("sample").then(x=>{sample=x;setAi(!!x)}).catch(()=>setAi(false))}else if(++tries<20)setTimeout(boot,150);else setAi(false)};
+boot();
+}
+</script>
+</body>
+</html>

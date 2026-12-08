@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안부 전화 실습</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 다정하고 차분한 실습 도구 — 놀라게 하지 않는 말투를 연습하는 곳
+   IDEA: 새벽에 울린 돌봄 센서 알림과, 그다음 이어지는 안부 전화 화면
+   PICTURE: 밤새 비어 있는 움직임 기록 막대 + 실제로 대화하는 통화 화면
+   COLOUR and TYPE: 밤의 남색 띠, 아침 햇살 복숭아색, 알림 빨강 / Gothic A1 + Noto Sans KR
+   LAYOUT: 위 밤 띠(상황·센서) → 아래 왼쪽 브리핑·체크리스트, 오른쪽 통화 화면 → 평가 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10131f);--ink:light-dark(#1b1e2b,#eef0f7);--mute:light-dark(#5d6275,#a3a8bc);--line:light-dark(#e4e6ee,#2a2f44);--card:light-dark(#f6f7fb,#181c2c);--night:#1d2340;--night2:#2b3258;--peach:#ffb68a;--peach2:light-dark(#fff1e8,#3a2a22);--alert:#ff5a4e;--ok:light-dark(#1f7a5a,#5fd3a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;margin:0;text-wrap:balance}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.night{background:var(--night);color:#eef0f7}
+.night .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.08;font-weight:800}
+.lead{color:#c9cde0;max-width:60ch;margin:14px 0 0}
+.tag{display:inline-block;background:var(--peach);color:#3a1f10;font-weight:700;font-size:13px;border-radius:99px;padding:3px 12px;margin-bottom:14px}
+.alert{background:var(--night2);border-radius:18px;padding:20px;box-shadow:0 18px 40px #0006}
+.alert-h{display:flex;gap:10px;align-items:center;font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--alert);box-shadow:0 0 0 0 #ff5a4e99;animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px #ff5a4e00}100%{box-shadow:0 0 0 0 #ff5a4e00}}
+@media(prefers-reduced-motion:reduce){.dot,.ring{animation:none!important}}
+.alert p{margin:6px 0 14px;color:#c9cde0;font-size:15px}
+.bars{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:end;height:120px;border-bottom:1px solid #ffffff33}
+.bars i{display:block;background:var(--peach);border-radius:4px 4px 0 0;min-height:2px}
+.bars i.z{background:#ff5a4e55}
+.ticks{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;font-size:12px;color:#a3a8bc;margin-top:4px}
+.ticks span{text-align:center}
+.gap{margin-top:10px;font-size:14px;color:#ffd2c9}
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.panel+.panel{margin-top:16px}
+h2{font-size:21px;margin-bottom:10px}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;cursor:pointer;background:var(--bg)}
+label.opt input{margin-top:6px;width:18px;height:18px;accent-color:var(--alert)}
+label.opt b{display:block}label.opt small{color:var(--mute);font-size:14px}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.check li:last-child{border:0}
+.check .bx{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;color:#fff}
+.check li.on .bx{background:var(--ok);border-color:var(--ok)}
+.check li.on span{color:var(--mute)}
+.phone{border-radius:28px;background:var(--night);padding:14px;box-shadow:0 20px 50px #1d234033}
+.ph-top{display:flex;align-items:center;gap:12px;color:#eef0f7;padding:6px 8px 12px}
+.ava{width:48px;height:48px;border-radius:50%;background:var(--peach);display:grid;place-items:center;font:800 20px "Gothic A1";color:#3a1f10;flex:none}
+.ph-top .who{flex:1}.ph-top .who b{display:block}.ph-top .who small{color:#a3a8bc}
+.timer{font-variant-numeric:tabular-nums;color:#a3a8bc;white-space:nowrap}
+.calm{padding:0 8px 12px;color:#c9cde0;font-size:13px}
+.meter{height:8px;border-radius:99px;background:#ffffff22;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--alert),var(--peach),#7fe0b5);transition:width .6s}
+.log{background:var(--bg);border-radius:18px;height:440px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:82%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.e{background:var(--peach2);border-bottom-left-radius:4px;align-self:flex-start}
+.msg.u{background:var(--night2);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
+.msg.sys{align-self:center;background:none;color:var(--mute);font-size:13px;text-align:center;max-width:100%}
+.tip{align-self:stretch;border-left:3px solid var(--peach);background:var(--card);padding:8px 12px;font-size:14px;color:var(--mute);border-radius:0 10px 10px 0}
+.empty{margin:auto;text-align:center;color:var(--mute)}
+.ring{display:inline-block;animation:shake .5s infinite}
+@keyframes shake{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+form.say{display:flex;gap:8px;margin-top:12px}
+textarea{flex:1;font:16px/1.5 inherit;font-family:inherit;padding:10px 14px;border-radius:14px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;resize:none;min-height:48px}
+textarea::placeholder{color:#a3a8bc}
+button{font:700 15px "Noto Sans KR",sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 18px;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--peach);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.b-go{background:var(--ok);color:#fff}.b-send{background:var(--peach);color:#3a1f10}
+.b-end{background:var(--alert);color:#fff}.b-ghost{background:#ffffff18;color:#eef0f7}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+#report{display:none}
+.score{display:grid;gap:10px;margin-top:8px}
+.sc{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.sc .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.sc .bar i{display:block;height:100%;background:var(--peach)}
+.sc b{text-align:right;font-variant-numeric:tabular-nums}
+.big{font:800 clamp(40px,6vw,64px)/1 "Gothic A1";color:var(--alert)}
+.rep-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.rep-grid ul{margin:6px 0 0;padding-left:1.2em}
+.truth{background:var(--peach2);border-radius:14px;padding:14px 16px;margin-top:16px}
+.ex{margin-top:16px}.ex div{border-left:3px solid var(--ok);padding:6px 12px;margin-top:8px;background:var(--card);border-radius:0 10px 10px 0}
+@media(max-width:860px){.night .wrap,main .wrap,.rep-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.log{height:380px}.sc{grid-template-columns:minmax(0,1fr) 3em}.sc .bar{grid-column:1/-1;order:3}.ticks span:nth-child(odd){visibility:hidden}}
+</style>
+</head>
+<body>
+<header class="band night">
+  <div class="wrap">
+    <div>
+      <span class="tag">스마트 돌봄기술 · 대화 실습</span>
+      <h1>밤새 움직임이 없었다는 알림, 어르신께 어떻게 전화할까요?</h1>
+      <p class="lead">여러분은 생활지원사입니다. AI가 연기하는 어르신께 전화를 걸어 <b>놀라지 않게</b> 안부를 여쭙고, 실제 상태를 확인한 뒤 필요한 조치를 안내해 보세요. 통화가 끝나면 AI가 대화를 평가해 드립니다.</p>
+    </div>
+    <div class="alert" aria-label="센서 알림">
+      <div class="alert-h"><span class="dot"></span>활동 감지 센서 알림 · 오늘 08:40</div>
+      <p>침실·거실 동작 감지 센서에서 <b>9시간 넘게 움직임이 감지되지 않았습니다.</b></p>
+      <div class="bars" id="bars"></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="gap">▲ 23시 이후 움직임 0회 — 어젯밤부터 오늘 아침까지</div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div>
+      <section class="panel">
+        <h2>1. 어르신 선택</h2>
+        <div id="personas"></div>
+      </section>
+      <section class="panel">
+        <h2>2. 통화 체크리스트</h2>
+        <ul class="check" id="check"></ul>
+        <p class="note">대화가 진행되면 해당 항목이 자동으로 체크됩니다.</p>
+      </section>
+    </div>
+
+    <section>
+      <div class="phone">
+        <div class="ph-top">
+          <div class="ava" id="ava">어</div>
+          <div class="who"><b id="who">어르신을 선택하세요</b><small id="whoSub">노인맞춤돌봄 대상자</small></div>
+          <div class="timer" id="timer">00:00</div>
+        </div>
+        <div class="calm">어르신 안심도 <span id="calmTx">—</span><div class="meter"><i id="calmBar"></i></div></div>
+        <div class="log" id="log" aria-live="polite"><div class="empty" id="empty">왼쪽에서 어르신을 고른 뒤<br><b>전화 걸기</b>를 눌러 시작하세요.</div></div>
+        <form class="say" id="say">
+          <textarea id="inp" rows="2" placeholder="전화를 건 뒤 말을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)" disabled></textarea>
+          <button class="b-send" id="send" disabled>말하기</button>
+        </form>
+        <div class="row">
+          <button class="b-go" id="call" type="button">📞 전화 걸기</button>
+          <button class="b-ghost" id="hint" type="button" disabled>막힐 때 힌트</button>
+          <button class="b-end" id="end" type="button" disabled>통화 종료 · 평가받기</button>
+          <button class="b-ghost" id="reset" type="button">처음부터</button>
+        </div>
+      </div>
+      <p class="note" id="aiNote">어르신 역할과 평가는 AI가 수행합니다. 등장인물은 가상의 인물이며, 실제 응급 상황에서는 기관 매뉴얼과 119 신고 절차를 따르세요.</p>
+    </section>
+  </div>
+</main>
+
+<section class="band" id="report" style="background:var(--card)">
+  <div class="wrap">
+    <h2 style="font-size:clamp(26px,3vw,36px)">통화 평가</h2>
+    <div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap;margin-top:12px">
+      <div><div class="big" id="total">-</div><div class="note" style="margin:4px 0 0">100점 만점</div></div>
+      <p id="summary" style="flex:1;min-width:240px;margin:0;font-size:17px"></p>
+    </div>
+    <div class="score" id="scores" style="margin-top:20px"></div>
+    <div class="rep-grid">
+      <div class="panel"><h3>잘한 점</h3><ul id="good"></ul></div>
+      <div class="panel" style="margin:0"><h3>보완할 점</h3><ul id="bad"></ul></div>
+    </div>
+    <div class="truth" id="truth"></div>
+    <div class="ex"><h3>이렇게 말해 보면 좋아요</h3><div id="examples"></div></div>
+    <div class="row"><button class="b-go" id="again" type="button">다른 어르신과 다시 연습</button><button class="b-ghost" id="copy" type="button" style="background:var(--night2)">대화 기록 복사</button></div>
+  </div>
+</section>
+
+<script>
+{
+const P=[
+ {id:'a',name:'김순자 어르신',age:82,g:'여',short:'겉보기엔 별일 없음',
+  truth:'어젯밤 거실에서 TV를 보다가 소파에서 그대로 잠들었다. 센서는 침실과 주방 쪽에 있어 움직임이 안 잡혔다. 몸은 괜찮고 아침도 먹었다. 다만 "기계가 나를 감시하냐"는 말에 서운해하고, 놀란 듯한 말투에는 덩달아 불안해한다.',
+  open:'예민한 표현(감시, 쓰러진 줄, 큰일)을 쓰면 서운해하거나 불안해한다. 안심시키는 설명을 들으면 웃으며 소파에서 잠든 이야기를 한다.'},
+ {id:'b',name:'박정호 어르신',age:79,g:'남',short:'괜찮다고만 하심',
+  truth:'어제 저녁부터 으슬으슬 춥고 어지러워 침대에서 거의 안 움직였다. 어제 저녁과 오늘 아침을 걸렀고 혈압약도 아직 못 먹었다. 자식이나 남에게 폐 끼치기 싫어 처음엔 "괜찮어, 별일 읎어"라고 한다.',
+  open:'"식사는 하셨어요?", "약은 드셨어요?", "어디 불편하신 데는요?"처럼 구체적이고 다정하게 물으면 조금씩 사실대로 말한다. 다그치면 더 숨긴다.'},
+ {id:'c',name:'이옥자 어르신',age:85,g:'여',short:'뭔가 숨기는 듯',
+  truth:'새벽에 화장실에 가다가 거실에서 미끄러져 넘어졌다. 무릎과 엉덩이가 아파서 한참 바닥에 앉아 있다가 겨우 이불을 끌어다 덮고 그 자리에 누워 있다. 혼자 일어나기 힘들지만 창피하고 폐 끼칠까 봐 숨긴다. 목소리에 힘이 없다.',
+  open:'"지금 어디에 계세요?", "일어나서 걸으실 수 있으세요?"처럼 지금 상태를 부드럽게 물으면 머뭇거리다 털어놓는다. 털어놓은 뒤에는 방문이나 도움을 받아들인다.'}
+];
+const CK=[
+ ['greet','인사하고 소속·이름 밝히기'],
+ ['reason','놀라지 않게 연락 이유 설명하기'],
+ ['open','열린 질문으로 지금 상태 여쭙기'],
+ ['body','식사·약·통증·거동 등 구체적으로 확인'],
+ ['empathy','공감하고 존중하는 말투 유지'],
+ ['next','다음 조치(방문·보호자 연락·재통화) 안내']
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sample=null,cur=null,msgs=[],done=new Set(),calm=60,t0=0,tick=null,busy=false,inCall=false;
+
+const hrs=[18,19,20,21,22,23,0,1,2,3,4,5,6,7,8,9],mv=[9,7,6,8,5,0,0,0,0,0,0,0,0,0,0,0];
+$('bars').innerHTML=mv.map(v=>`<i class="${v?'':'z'}" style="height:${v?v*11:4}%"></i>`).join('');
+$('ticks').innerHTML=hrs.map(h=>`<span>${h}시</span>`).join('');
+
+$('personas').innerHTML=P.map(p=>`<label class="opt"><input type="radio" name="pp" value="${p.id}"><span><b>${p.name} (${p.age}세)</b><small>혼자 거주 · ${p.short}</small></span></label>`).join('')+
+ `<label class="opt"><input type="radio" name="pp" value="r" checked><span><b>무작위 (실전처럼)</b><small>누구인지, 무슨 일이 있었는지 모른 채 통화합니다</small></span></label>`;
+const renderCk=()=>{$('check').innerHTML=CK.map(([k,t])=>`<li class="${done.has(k)?'on':''}"><span class="bx">${done.has(k)?'✓':''}</span><span>${t}</span></li>`).join('')};
+renderCk();
+const setCalm=v=>{calm=Math.max(0,Math.min(100,v|0));$('calmBar').style.width=calm+'%';$('calmTx').textContent=calm>=70?'편안함':calm>=40?'보통':'불안함'};
+
+function add(cls,text){$('empty')?.remove();const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;return d}
+function addTip(text){const d=document.createElement('div');d.className='tip';d.textContent='코치 메모 · '+text;$('log').appendChild(d);$('log').scrollTop=1e9}
+const transcript=()=>msgs.map(m=>(m.r==='u'?'생활지원사: ':'어르신: ')+m.t).join('\n');
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function lock(b){busy=b;$('send').disabled=b||!inCall;$('inp').disabled=b||!inCall;$('hint').disabled=b||!inCall;$('end').disabled=b||!inCall||msgs.length<3}
+
+function elderPrompt(){
+ return `너는 돌봄 대화 실습에서 "${cur.name}"(${cur.age}세, ${cur.g}, 충남 논산 근처에 혼자 사는 노인맞춤돌봄서비스 대상자)을 연기한다.
+상대는 담당 생활지원사(실습생)다. 오늘 아침 집 안 동작 감지 센서에 밤새 움직임이 없다는 알림이 떴고, 생활지원사가 이를 보고 전화했다. 어르신은 전화가 온 이유를 아직 모른다.
+[어르신만 아는 사실] ${cur.truth}
+[반응 규칙] ${cur.open}
+- 실제 어르신처럼 짧게(1~3문장) 말한다. 충청도 어르신 말투를 살짝 섞되 알아듣기 쉽게.
+- 사실을 한 번에 다 말하지 말고, 상대가 적절히 물을 때만 조금씩 드러낸다.
+- 상대가 갑작스럽거나 무섭게 말하면(쓰러진 줄, 큰일, 응급, 감시 등) 놀라거나 불안해하거나 서운해한다. 다정하고 차분하면 마음을 연다.
+- 어르신 역할에서 절대 벗어나지 않는다. 지문, 괄호 설명, 이모지는 쓰지 않는다.
+
+[지금까지 통화]
+${transcript()}
+
+다음 어르신의 대답을 만들고, 함께 실습 기록을 JSON 하나로만 출력하라:
+{"reply":"어르신의 다음 말","calm":0~100 사이 정수(어르신이 지금 얼마나 편안한지, 직전 값 ${calm}),"done":[지금까지 생활지원사가 충족한 항목 id들. 가능한 id: ${CK.map(c=>c[0]+'('+c[1]+')').join(', ')}],"tip":"생활지원사의 직전 발화에 대한 한 문장 코칭. 특별히 할 말 없으면 빈 문자열"}`;
+}
+
+async function elderTurn(){
+ lock(true);const w=add('e','…');
+ try{
+  const r=await sample.json(elderPrompt(),{cache:false});
+  const reply=String(r?.reply||'응? 잘 안 들리는디…');
+  w.textContent=reply;msgs.push({r:'e',t:reply});
+  if(Number.isFinite(+r?.calm))setCalm(+r.calm);
+  if(Array.isArray(r?.done))r.done.forEach(k=>CK.some(c=>c[0]===k)&&done.add(k));renderCk();
+  if(r?.tip&&$('showTip').checked)addTip(String(r.tip));
+ }catch(e){w.remove();add('sys',e?.code==='rate_limited'?'잠시 후 다시 말해 주세요. (요청이 많아요)':'AI 응답을 받지 못했어요. 다시 말해 주세요.');if(e?.code==='not_granted')noAI()}
+ lock(false);if(inCall)$('inp').focus();
+}
+
+function pick(){const v=document.querySelector('input[name=pp]:checked')?.value||'r';const p=v==='r'?P[Math.floor(Math.random()*P.length)]:P.find(x=>x.id===v);return {...p,hidden:v==='r'}}
+
+$('call').onclick=async()=>{
+ if(!sample||busy)return;
+ cur=pick();msgs=[];done=new Set();renderCk();setCalm(60);$('log').innerHTML='';$('report').style.display='none';
+ $('who').textContent=cur.hidden?'담당 어르신 (무작위)':cur.name;$('ava').textContent=cur.hidden?'?':cur.name[0];
+ $('whoSub').textContent=cur.hidden?'혼자 거주 · 노인맞춤돌봄 대상자':`${cur.age}세 · 혼자 거주`;
+ const r=add('sys','');r.innerHTML='<span class="ring">📞</span> 연결 중… 따르릉';
+ $('call').disabled=true;document.querySelectorAll('input[name=pp]').forEach(i=>i.disabled=true);
+ await new Promise(s=>setTimeout(s,1600));
+ r.textContent='통화가 연결되었습니다';
+ inCall=true;t0=Date.now();clearInterval(tick);tick=setInterval(()=>$('timer').textContent=fmt(Math.floor((Date.now()-t0)/1000)),1000);
+ const first=cur.id==='c'?'…여보세유…?':'여보세유~ 누구셔?';
+ add('e',first);msgs.push({r:'e',t:first});lock(false);$('inp').focus();
+};
+
+$('say').onsubmit=e=>{e.preventDefault();const t=$('inp').value.trim();if(!t||busy||!inCall)return;$('inp').value='';add('u',t);msgs.push({r:'u',t});elderTurn()};
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('say').requestSubmit()}});
+
+$('hint').onclick=async()=>{
+ lock(true);const w=add('sys','힌트를 만드는 중…');
+ try{
+  const r=await sample(`너는 노인맞춤돌봄 생활지원사 교육 코치다. 상황: 동작 감지 센서에 밤새 움직임이 없다는 알림을 보고 혼자 사는 어르신께 전화한 실습이다. 목표는 어르신을 놀라게 하지 않으면서 실제 상태를 확인하고 필요한 조치를 안내하는 것이다.
+아직 충족하지 못한 항목: ${CK.filter(c=>!done.has(c[0])).map(c=>c[1]).join(', ')||'없음'}
+[통화 내용]
+${transcript()}
+실습생이 바로 이어서 말하면 좋을 한마디를 어르신께 하는 존댓말로 1개만 제시하고, 왜 좋은지 한 문장 덧붙여라. 형식: "추천: …" 줄바꿈 "이유: …". 다른 말은 쓰지 마라.`,{cache:false});
+  w.remove();addTip(r.text.trim());
+ }catch(e){w.textContent='힌트를 불러오지 못했어요.'}
+ lock(false);
+};
+
+$('end').onclick=async()=>{
+ inCall=false;clearInterval(tick);lock(true);add('sys','통화를 종료했습니다. 평가 중…');
+ const keys=['greet','reason','open','body','empathy','next'];
+ try{
+  const r=await sample.json(`너는 노인맞춤돌봄 생활지원사 교육 평가자다. 실습 상황: 동작 감지 센서에 밤새 움직임이 없다는 알림을 보고 혼자 사는 어르신께 전화했다. 목표는 어르신을 놀라게 하지 않으면서 상태를 확인하고 필요한 조치를 안내하는 것이다.
+어르신: ${cur.name}(${cur.age}세). 어르신이 숨긴 실제 상황: ${cur.truth}
+[통화 내용]
+${transcript()}
+아래 JSON 하나로만 평가하라. 점수는 각 0~5 정수, 통화에서 실제로 한 말만 근거로 엄격하되 격려하는 어조로.
+{"scores":{${keys.map(k=>`"${k}":0`).join(',')}},"found":true 또는 false(실제 상황을 파악했는지),"summary":"총평 2문장","good":["잘한 점, 실제 발화 인용 포함, 최대 3개"],"bad":["보완할 점, 최대 3개"],"examples":["이 상황에서 쓸 수 있는 모범 표현 3개"],"action":"이 어르신에게 적절한 후속 조치 한 문장"}`,{modelTier:'complex',cache:false});
+  showReport(r);
+ }catch(e){add('sys','평가를 받지 못했어요. 다시 눌러 주세요.');inCall=true;lock(false);return}
+ lock(false);$('call').disabled=false;document.querySelectorAll('input[name=pp]').forEach(i=>i.disabled=false);
+};
+
+function showReport(r){
+ const s=r?.scores||{};let sum=0;
+ $('scores').innerHTML=CK.map(([k,t])=>{const v=Math.max(0,Math.min(5,parseInt(s[k])||0));sum+=v;return `<div class="sc"><span>${esc(t)}</span><span class="bar"><i style="width:${v*20}%"></i></span><b>${v}/5</b></div>`}).join('');
+ $('total').textContent=Math.round(sum/30*100);
+ $('summary').textContent=r?.summary||'';
+ const li=a=>(Array.isArray(a)?a:[]).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>—</li>';
+ $('good').innerHTML=li(r?.good);$('bad').innerHTML=li(r?.bad);
+ $('truth').innerHTML=`<b>${r?.found?'✔ 실제 상황을 파악했어요':'✘ 실제 상황을 놓쳤어요'}</b> — ${esc(cur.name)} (${cur.age}세)<br>${esc(cur.truth)}<br><b>적절한 후속 조치:</b> ${esc(r?.action||'')}`;
+ $('examples').innerHTML=(Array.isArray(r?.examples)?r.examples:[]).map(x=>`<div>${esc(x)}</div>`).join('');
+ $('report').style.display='block';$('report').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+
+const reset=()=>{inCall=false;clearInterval(tick);$('timer').textContent='00:00';msgs=[];done=new Set();renderCk();setCalm(60);$('calmTx').textContent='—';
+ $('log').innerHTML='<div class="empty" id="empty">왼쪽에서 어르신을 고른 뒤<br><b>전화 걸기</b>를 눌러 시작하세요.</div>';
+ $('who').textContent='어르신을 선택하세요';$('ava').textContent='어';$('whoSub').textContent='노인맞춤돌봄 대상자';
+ $('call').disabled=!sample;document.querySelectorAll('input[name=pp]').forEach(i=>i.disabled=false);$('report').style.display='none';lock(false)};
+$('reset').onclick=reset;
+$('again').onclick=()=>{reset();window.scrollTo({top:$('personas').getBoundingClientRect().top+scrollY-80})};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(`[${cur?.name||''}] 통화 기록\n`+transcript());$('copy').textContent='복사했어요'}catch(e){$('copy').textContent='복사 실패'}setTimeout(()=>$('copy').textContent='대화 기록 복사',1500)};
+
+const tipBox=document.createElement('label');tipBox.className='note';tipBox.style.cssText='display:flex;gap:8px;align-items:center;cursor:pointer';
+tipBox.innerHTML='<input type="checkbox" id="showTip" checked style="width:18px;height:18px"> 대화 중 코치 메모 보기';
+$('check').parentElement.appendChild(tipBox);
+
+function noAI(){sample=null;$('call').disabled=true;$('aiNote').textContent='이 화면에서는 AI 기능을 사용할 수 없어요. claude.ai에서 페이지를 열고 AI 사용을 허용하면 실습할 수 있습니다.'}
+$('call').disabled=true;setCalm(60);$('calmTx').textContent='—';
+(async()=>{for(let i=0;i<20&&!window.claude?.use;i++)await new Promise(r=>setTimeout(r,250));try{sample=await window.claude?.use?.('sample')}catch(e){}
+ if(sample)$('call').disabled=false;else noAI()})();
+}
+</script>
+</body>
+</html>

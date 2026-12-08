@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="ai-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감정노동 대처 실습</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE: 따뜻하고 차분한 실습실 — 돌봄 현장의 감정을 다루는 수업
+   IDEA: 강의 속 '인지행동 수정하기' 5칸 기록지를 AI와 함께 채우는 실습 노트
+   PICTURE: 대화창(역할극→코칭)과 그 옆에서 실시간으로 채워지는 5단계 기록지, 감정 강도 전후 막대
+   COLOUR and TYPE: 강의 무대의 베리 핑크 #b0245c, 돌봄 방의 웜 베이지, 단계 번호의 노랑 #ffd23f / Noto Sans KR
+   LAYOUT: 베리 헤더 밴드(제목+5단계) → 사례 선택 → 대화창 | 기록지 2단, 600px 아래 세로 쌓기 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6efe8,#1c1416);--card:light-dark(#fffdfb,#281d20);--ink:light-dark(#2a1d21,#f3e8ea);
+--mute:light-dark(#76646a,#b9a6ab);--line:light-dark(#e6d8cf,#3d2d31);
+--berry:#b0245c;--berry2:light-dark(#8e1c4a,#d6477f);--yel:#ffd23f;--soft:light-dark(#fbe6ee,#3a2129);--me:light-dark(#b0245c,#c23a6f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:linear-gradient(115deg,#9c1d50,#c22a68 60%,#b0245c);color:#fff}
+header .tag{display:inline-block;font-size:13px;background:rgba(0,0,0,.25);padding:3px 10px;border-radius:4px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:12px 0 8px;font-weight:900;text-wrap:balance}
+header p{margin:0;max-width:62ch;opacity:.92}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:24px;counter-reset:s}
+.steps div{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;font-size:14px}
+.steps b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--yel);color:#3a1020;font-size:13px;margin-right:6px}
+.steps small{display:block;opacity:.85;font-size:13px;margin-top:4px;line-height:1.4}
+h2{font-size:21px;margin:0 0 14px}
+.cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.case{all:unset;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;transition:border-color .2s,transform .2s}
+.case:hover{transform:translateY(-2px)}.case:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.case[aria-pressed=true]{border-color:var(--berry);background:var(--soft)}
+.case .k{font-size:13px;color:var(--berry2);font-weight:700}
+.case strong{font-size:16px;line-height:1.35}.case span{font-size:14px;color:var(--mute);line-height:1.45}
+main.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{all:unset;flex:1;text-align:center;padding:13px 8px;font-weight:700;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;font-size:15px}
+.tabs button[aria-selected=true]{color:var(--berry2);border-color:var(--berry)}
+.tabs button:focus-visible{outline:3px solid var(--yel);outline-offset:-3px}
+.scene{padding:12px 16px;background:var(--soft);font-size:14px;color:var(--ink);border-bottom:1px solid var(--line)}
+.log{height:clamp(360px,52vh,560px);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.55;font-size:15.5px}
+.msg .who{display:block;font-size:12.5px;font-weight:700;opacity:.75;margin-bottom:2px}
+.ai{background:light-dark(#f1e7e0,#33262a);align-self:flex-start;border-top-left-radius:4px}
+.coach{background:light-dark(#fff6d6,#3a3320);border-top-left-radius:4px}
+.me{background:var(--me);color:#fff;align-self:flex-end;border-top-right-radius:4px}
+.sys{align-self:center;font-size:13px;color:var(--mute);text-align:center;max-width:90%}
+.typing{opacity:.6}
+form.ask{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+textarea{flex:1;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none;min-height:46px;max-height:140px}
+textarea:focus,input:focus-visible{outline:3px solid var(--yel);outline-offset:0}
+.btn{all:unset;cursor:pointer;background:var(--berry);color:#fff;font-weight:700;padding:0 18px;min-height:46px;border-radius:10px;display:inline-grid;place-items:center;font-size:15px;text-align:center}
+.btn:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.ghost{background:transparent;color:var(--berry2);border:1.5px solid var(--berry)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 12px}
+.bar .btn{min-height:40px;font-size:14px;padding:0 14px}
+.sheet{padding:16px 18px}
+.sheet h3{margin:0 0 4px;font-size:18px}.sheet .hint{font-size:13px;color:var(--mute);margin:0 0 12px}
+.row{border-top:1px solid var(--line);padding:12px 0}
+.row label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:6px}
+.row label b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--yel);color:#3a1020;font-size:13px;flex:none}
+.row.on label b{box-shadow:0 0 0 4px light-dark(#fde4a0,#6b5a1d)}
+.row textarea{width:100%;min-height:58px;font-size:15px}
+.rng{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:var(--mute)}
+.rng input{flex:1;accent-color:var(--berry);height:32px}
+.rng output{font-weight:700;color:var(--ink);width:3.2em;text-align:right;white-space:nowrap}
+.meter{margin-top:14px;padding:14px;border-radius:12px;background:var(--soft)}
+.meter .m{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.meter .t{height:14px;border-radius:7px;background:light-dark(#ecd9df,#4a3038);overflow:hidden}
+.meter .f{height:100%;border-radius:7px;transition:width .5s}
+.meter .n{text-align:right;font-weight:700;white-space:nowrap}
+.meter p{margin:8px 0 0;font-size:14px;font-weight:700}
+.ex{margin-top:12px;font-size:14px}.ex summary{cursor:pointer;color:var(--berry2);font-weight:700;padding:6px 0}
+.ex ol{margin:6px 0 0;padding-left:20px}.ex li{margin:4px 0}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:900px){.cases{grid-template-columns:repeat(2,minmax(0,1fr))}main.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}.steps small{display:inline;margin-left:4px}.cases{grid-template-columns:minmax(0,1fr)}.msg{max-width:92%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <span class="tag">감정노동 대처방안 · 심화 실습</span>
+  <h1>감정노동 대처 체험: AI와 대화하며 인지행동 수정하기</h1>
+  <p>AI가 연기하는 대상자·보호자와 역할극을 한 뒤, AI 코치와 함께 '인지행동 수정하기' 5단계로 내 감정을 정리해 봅니다.</p>
+  <div class="steps">
+    <div><b>1</b>상황<small>불쾌한 감정을 일으킨 실제 사건</small></div>
+    <div><b>2</b>감정<small>구체적인 감정과 강도(1~100점)</small></div>
+    <div><b>3</b>자동적 사고<small>감정 직전에 스친 생각</small></div>
+    <div><b>4</b>합리적 반응<small>비합리적 신념을 합리적으로 수정</small></div>
+    <div><b>5</b>결과<small>정서를 다시 표현하고 강도 재평가</small></div>
+  </div>
+</div></header>
+
+<section class="band" style="padding-bottom:8px"><div class="wrap">
+  <h2>실습 사례 고르기</h2>
+  <div class="cases" id="cases"></div>
+</div></section>
+
+<main class="band grid wrap" style="padding-top:16px">
+  <section class="panel" aria-label="AI 대화 실습">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tRole" aria-selected="true">① 역할극</button>
+      <button role="tab" id="tCoach" aria-selected="false">② 감정 정리 코칭</button>
+    </div>
+    <div class="scene" id="scene"></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="bar" id="bar"></div>
+    <form class="ask" id="ask">
+      <textarea id="inp" rows="1" placeholder="요양보호사로서 대답해 보세요" aria-label="메시지 입력"></textarea>
+      <button class="btn" id="send" type="submit">보내기</button>
+    </form>
+  </section>
+
+  <aside class="panel sheet" aria-label="인지행동 수정 기록지">
+    <h3>나의 인지행동 수정 기록지</h3>
+    <p class="hint">코칭 대화에 따라 자동으로 채워지며, 직접 고쳐 쓸 수도 있습니다.</p>
+    <div class="row" data-s="1"><label for="w1"><b>1</b>상황</label><textarea id="w1"></textarea></div>
+    <div class="row" data-s="2"><label for="w2"><b>2</b>감정</label><textarea id="w2" placeholder="예) 화가 났다, 두려움을 느꼈다, 너무 억울했다"></textarea>
+      <div class="rng"><span>감정 강도</span><input type="range" id="before" min="1" max="100" value="50" aria-label="처음 감정 강도"><output id="bOut">–</output></div></div>
+    <div class="row" data-s="3"><label for="w3"><b>3</b>자동적 사고</label><textarea id="w3" placeholder="예) 내가 뭘 잘못했나? 환자가 나를 싫어하나?"></textarea></div>
+    <div class="row" data-s="4"><label for="w4"><b>4</b>합리적 반응</label><textarea id="w4"></textarea></div>
+    <div class="row" data-s="5"><label for="w5"><b>5</b>결과</label><textarea id="w5"></textarea>
+      <div class="rng"><span>다시 매긴 강도</span><input type="range" id="after" min="1" max="100" value="50" aria-label="재평가 감정 강도"><output id="aOut">–</output></div></div>
+    <div class="meter" id="meter">
+      <div class="m"><span>처음</span><div class="t"><div class="f" id="fb" style="width:0;background:var(--berry)"></div></div><span class="n" id="nb">–</span></div>
+      <div class="m"><span>재평가</span><div class="t"><div class="f" id="fa" style="width:0;background:#e2a400"></div></div><span class="n" id="na">–</span></div>
+      <p id="delta">강도를 매기면 변화가 여기에 표시됩니다.</p>
+    </div>
+    <details class="ex"><summary>강의 예시 다시 보기</summary>
+      <ol>
+        <li><b>상황</b> 대상자가 약 복용을 거부하며 폭력적인 반응이 나타남</li>
+        <li><b>감정</b> "화가 났다." "두려움을 느꼈다." "너무 억울했다." — 화남 80점</li>
+        <li><b>자동적 사고</b> "내가 뭘 잘못했나?" "환자가 나를 싫어하나?"</li>
+        <li><b>합리적 반응</b> "내가 잘못한 것이 아니라, 환자의 공격은 치매 증상 중 하나다."</li>
+        <li><b>결과</b> "화남이 80점에서 40점으로 줄어들었다."</li>
+      </ol>
+    </details>
+    <div class="bar" style="padding:12px 0 0"><button class="btn ghost" id="copy" type="button">기록지 복사</button><button class="btn ghost" id="reset" type="button">처음부터 다시</button></div>
+    <p class="note" id="copied" role="status"></p>
+  </aside>
+</main>
+
+<script>
+{
+const CASES=[
+ {id:'med',k:'강의 사례',t:'약 복용을 거부하며 폭력적으로 반응하는 대상자',d:'치매 어르신이 약을 거부하며 손을 뿌리치고 밀친다.',
+  scene:'요양 시설 방. 당신은 요양보호사로 아침 약과 물컵을 들고 침대에 앉아 있는 치매 어르신(80대 여성)에게 다가갑니다.',
+  who:'어르신',open:'(고개를 홱 돌리며) 싫어! 그거 독이지? 안 먹어, 저리 치워!',
+  persona:'중등도 치매가 있는 80대 여성 대상자. 약을 독이라고 의심하고 복용을 거부하며, 요양보호사가 다가오면 손을 뿌리치거나 밀치는 등 공격적으로 반응한다. 요양보호사가 차분히 공감하고 기다려 주면 조금씩 누그러지지만 쉽게 바로 수긍하지는 않는다.'},
+ {id:'thief',k:'추가 사례',t:'"내 지갑 훔쳐갔지!" 도둑으로 의심받는 상황',d:'물건을 잃어버린 대상자가 요양보호사를 도둑으로 몰아세운다.',
+  scene:'재가 방문 중. 거실을 정리하던 당신에게 70대 후반 남성 대상자가 화난 얼굴로 다가옵니다.',
+  who:'어르신',open:'자네, 내 지갑 어디다 뒀어? 아까까지 여기 있었는데. 자네밖에 손댄 사람이 없잖아!',
+  persona:'경도 치매가 있는 70대 후반 남성 대상자. 지갑을 둔 곳을 잊고 요양보호사를 도둑으로 의심하며 언성을 높인다. "경찰 부르겠다", "센터에 말하겠다"고 할 수 있다. 같이 찾아보자는 제안이나 감정을 먼저 받아주는 말에는 점차 누그러진다.'},
+ {id:'family',k:'추가 사례',t:'보호자의 전화 민원과 폭언',d:'보호자가 어머니를 방치했다며 전화로 언성을 높인다.',
+  scene:'근무 중 걸려 온 전화. 입소 어르신의 딸(50대 보호자)이 면회 후 어머니 팔의 멍을 보고 몹시 화가 나 있습니다.',
+  who:'보호자',open:'거기서 우리 엄마를 어떻게 돌보는 거예요? 팔에 멍이 시퍼렇던데, 돈 받고 이렇게 방치해도 되는 거예요?',
+  persona:'요양시설 입소 어르신의 딸(50대). 어머니 팔의 멍을 보고 방치·학대를 의심하며 감정적으로 따지고, 말을 끊거나 "책임자 바꿔라", "신고하겠다"고 압박한다. 변명보다 걱정을 먼저 인정하고 사실 확인과 조치 계획을 차분히 안내하면 조금씩 진정한다.'},
+ {id:'bath',k:'추가 사례',t:'목욕을 거부하며 욕설하는 대상자',d:'목욕 시간이 되자 대상자가 소리치며 모욕적인 말을 한다.',
+  scene:'주 2회 목욕 시간. 수건과 갈아입을 옷을 챙겨 80대 남성 대상자에게 목욕을 권합니다.',
+  who:'어르신',open:'(지팡이로 바닥을 치며) 어제 씻었다니까! 너 같은 게 뭘 안다고 사람을 귀찮게 해! 나가!',
+  persona:'치매 초기의 80대 남성 대상자. 수치심과 추위에 대한 두려움 때문에 목욕을 거부하며, 요양보호사를 무시하는 말과 가벼운 욕설을 한다(심한 욕설은 "이 ○○" 정도로 순화). 선택권을 주거나(지금/30분 뒤), 몸을 가려 주겠다는 등 존중하는 제안에는 누그러진다.'}
+];
+const $=id=>document.getElementById(id);
+const log=$('log'),inp=$('inp'),send=$('send');
+let sample=null,cur=CASES[0],mode='role',busy=false,ctrl=null;
+let roleMsgs=[],coachMsgs=[],step=1,touched={before:false,after:false};
+
+$('cases').innerHTML=CASES.map(c=>`<button class="case" data-id="${c.id}" aria-pressed="false"><span class="k">${c.k}</span><strong>${c.t}</strong><span>${c.d}</span></button>`).join('');
+
+function bubble(cls,who,text){const d=document.createElement('div');d.className='msg '+cls;if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.appendChild(w)}const t=document.createElement('span');t.textContent=text;d.appendChild(t);log.appendChild(d);log.scrollTop=log.scrollHeight;return t}
+function sys(text){const d=document.createElement('div');d.className='sys';d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function setBar(){const b=$('bar');b.innerHTML='';
+  if(mode==='role'){b.appendChild(mk('역할극 마치고 감정 정리하기 →','',()=>toCoach()))}
+  else{b.appendChild(mk('← 역할극 다시 보기','ghost',()=>setMode('role')))}}
+function mk(t,c,f){const x=document.createElement('button');x.type='button';x.className='btn '+c;x.textContent=t;x.onclick=f;return x}
+function setMode(m){mode=m;$('tRole').setAttribute('aria-selected',m==='role');$('tCoach').setAttribute('aria-selected',m==='coach');render()}
+function render(){log.innerHTML='';
+  if(mode==='role'){$('scene').textContent='상황 · '+cur.scene;inp.placeholder='요양보호사로서 대답해 보세요';
+    roleMsgs.forEach(m=>m.role==='user'?bubble('me','나 (요양보호사)',m.content):bubble('ai',cur.who,m.content));}
+  else{$('scene').textContent='AI 코치와 함께 방금 겪은 상황을 5단계로 정리합니다. 지금 단계: '+(step>5?'정리 완료':step+'단계');inp.placeholder='코치의 질문에 답해 보세요';
+    coachMsgs.forEach(m=>m.role==='user'?bubble('me','나',m.content):bubble('coach','AI 코치',m.show||m.content));}
+  if(!sample)sys('AI 연결을 기다리는 중이거나 사용할 수 없습니다. 기록지는 직접 작성할 수 있어요.');
+  setBar();hl()}
+function hl(){document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',mode==='coach'&&+r.dataset.s===step))}
+
+function pick(c){cur=c;ctrl?.abort();roleMsgs=[{role:'assistant',content:c.open}];coachMsgs=[];step=1;
+  ['w1','w2','w3','w4','w5'].forEach(i=>$(i).value='');$('w1').value=c.scene.replace(/^.*?\. /,'')+' ';
+  touched={before:false,after:false};meter();
+  document.querySelectorAll('.case').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===c.id));setMode('role')}
+
+function rolePrompt(){return `당신은 요양보호사 감정노동 대처 교육용 역할극에서 상대역을 연기합니다.
+[배역] ${cur.persona}
+[장면] ${cur.scene}
+규칙: 배역에서 벗어나지 말고 한국어 구어체로 1~3문장만 말하세요. 필요하면 (행동)을 괄호로 짧게 덧붙입니다. 학습자(요양보호사)의 대응이 공감적이면 조금씩 누그러지고, 다그치거나 논쟁하면 더 격해집니다. 실제 폭력 묘사나 심한 욕설은 하지 말고 교육용으로 순화하세요. 해설·조언은 절대 하지 마세요.`}
+function transcript(){return roleMsgs.map(m=>(m.role==='user'?'요양보호사: ':cur.who+': ')+m.content).join('\n')}
+function coachPrompt(){const w=sheet();return `당신은 요양보호사 대상 '감정노동 대처' 강의의 실습 코치입니다. 강의에서 배운 '인지행동 수정하기' 5단계로 학습자가 스스로 감정을 정리하도록 한 단계씩 질문하고 짧게 공감·피드백합니다.
+5단계: ①상황-불쾌한 감정을 일으킨 실제 사건 ②감정-어떤 감정인지 구체적으로(예: 화가 났다, 두려움을 느꼈다, 너무 억울했다) + 강도 1~100점 ③자동적 사고-감정 직전 떠오른 생각(예: 내가 뭘 잘못했나? 환자가 나를 싫어하나?) ④합리적 반응-비합리적 신념을 확인하고 합리적으로 수정(예: 내가 잘못한 것이 아니라 환자의 공격은 치매 증상 중 하나다) ⑤결과-합리적 반응 후 정서를 다시 표현하고 1~100점 재평가(예: 화남이 80점에서 40점으로 줄었다).
+[사례] ${cur.t}
+[역할극 기록]
+${transcript()}
+[현재 기록지] ${JSON.stringify(w)}
+[현재 단계] ${step}
+진행 방법: 학습자의 답이 현재 단계를 충분히 채우면 기록지 내용을 학습자의 말로 간결히 정리해 fill에 넣고 다음 단계 질문으로 넘어가세요. 부족하면 같은 단계에서 구체화를 돕는 질문을 하세요. 4단계에서는 학습자가 스스로 합리적 반응을 찾도록 질문 위주로 돕고, 막히면 힌트를 주세요. 5단계까지 끝나면 step을 6으로 하고 변화를 칭찬하며 현장에서 쓸 수 있는 짧은 팁 1개로 마무리하세요. reply는 3~5문장, 따뜻한 존댓말.
+반드시 JSON 하나만 출력: {"reply":"...","step":숫자,"fill":{"situation":"","emotion":"","before":숫자|null,"thought":"","rational":"","result":"","after":숫자|null}} (해당 없는 항목은 빈 문자열/null)`}
+
+function sheet(){return{situation:$('w1').value,emotion:$('w2').value,before:touched.before?+$('before').value:null,thought:$('w3').value,rational:$('w4').value,result:$('w5').value,after:touched.after?+$('after').value:null}}
+function apply(f){if(!f)return;const map={situation:'w1',emotion:'w2',thought:'w3',rational:'w4',result:'w5'};
+  for(const k in map)if(typeof f[k]==='string'&&f[k].trim())$(map[k]).value=f[k].trim();
+  if(Number.isFinite(f.before)){$('before').value=f.before;touched.before=true}
+  if(Number.isFinite(f.after)){$('after').value=f.after;touched.after=true}meter()}
+function meter(){const b=+$('before').value,a=+$('after').value;
+  $('bOut').textContent=touched.before?b+'점':'–';$('aOut').textContent=touched.after?a+'점':'–';
+  $('fb').style.width=touched.before?b+'%':'0';$('fa').style.width=touched.after?a+'%':'0';
+  $('nb').textContent=touched.before?b:'–';$('na').textContent=touched.after?a:'–';
+  $('delta').textContent=touched.before&&touched.after?(a<b?`감정 강도가 ${b}점에서 ${a}점으로 ${b-a}점 줄었습니다.`:a===b?'강도에 변화가 없습니다. 합리적 반응을 한 번 더 다듬어 볼까요?':`강도가 ${a-b}점 올랐습니다. 4단계를 다시 살펴보세요.`):'강도를 매기면 변화가 여기에 표시됩니다.'}
+['before','after'].forEach(id=>$(id).addEventListener('input',()=>{touched[id]=true;meter()}));
+
+async function ask(){if(!sample||busy)return;busy=true;send.disabled=true;ctrl=new AbortController();const sig=ctrl.signal;
+  try{
+    if(mode==='role'){const t=bubble('ai typing',cur.who,'…');
+      const msgs=[{role:'user',content:rolePrompt()+'\n\n(장면 시작)'},...roleMsgs];
+      const r=await sample(msgs,{signal:sig,cache:false,modelTier:'quick',onText:({text})=>{t.textContent=text;t.parentNode.classList.remove('typing');log.scrollTop=log.scrollHeight}});
+      roleMsgs.push({role:'assistant',content:r.text.trim()});t.textContent=r.text.trim();t.parentNode.classList.remove('typing')}
+    else{const t=bubble('coach typing','AI 코치','생각을 정리하는 중…');
+      const hist=coachMsgs.map(m=>({role:m.role,content:m.content}));
+      const msgs=[{role:'user',content:coachPrompt()+'\n\n(코칭을 시작하세요)'},...hist];
+      if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'(계속)'});
+      const r=await sample(msgs,{signal:sig,cache:false});
+      let o;try{o=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1))}catch{o={reply:r.text,step}}
+      const reply=String(o.reply||'').trim()||'조금 더 이야기해 주시겠어요?';
+      apply(o.fill);if(Number.isFinite(o.step))step=Math.min(6,Math.max(1,o.step));
+      coachMsgs.push({role:'assistant',content:r.text,show:reply});t.textContent=reply;t.parentNode.classList.remove('typing');
+      $('scene').textContent='AI 코치와 함께 방금 겪은 상황을 5단계로 정리합니다. 지금 단계: '+(step>5?'정리 완료':step+'단계');hl()}
+  }catch(e){if(e?.name!=='AbortError'&&e?.code!=='aborted'){log.lastChild?.remove();
+      sys(e?.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 보내 주세요.':e?.code==='not_granted'?'AI 사용 권한이 없어 대화를 진행할 수 없습니다. 기록지는 직접 작성할 수 있어요.':'응답을 받지 못했습니다. 다시 보내 주세요.')}}
+  finally{busy=false;send.disabled=false}}
+
+function toCoach(){setMode('coach');if(!coachMsgs.length&&sample)ask()}
+$('ask').addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(!v||busy)return;
+  if(!sample){sys('AI를 사용할 수 없어 대화를 보낼 수 없습니다.');return}
+  if(mode==='role'){roleMsgs.push({role:'user',content:v});bubble('me','나 (요양보호사)',v)}
+  else{coachMsgs.push({role:'user',content:v});bubble('me','나',v)}
+  inp.value='';inp.style.height='';ask()});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ask').requestSubmit()}});
+inp.addEventListener('input',()=>{inp.style.height='';inp.style.height=Math.min(140,inp.scrollHeight)+'px'});
+$('tRole').onclick=()=>setMode('role');$('tCoach').onclick=()=>toCoach();
+$('cases').addEventListener('click',e=>{const b=e.target.closest('.case');if(b)pick(CASES.find(c=>c.id===b.dataset.id))});
+$('reset').onclick=()=>pick(cur);
+$('copy').onclick=async()=>{const w=sheet();const txt=`[인지행동 수정 기록지] ${cur.t}\n① 상황: ${w.situation}\n② 감정: ${w.emotion} (${w.before??'-'}점)\n③ 자동적 사고: ${w.thought}\n④ 합리적 반응: ${w.rational}\n⑤ 결과: ${w.result} (${w.after??'-'}점)`;
+  try{await navigator.clipboard.writeText(txt);$('copied').textContent='기록지를 복사했습니다.'}catch{$('copied').textContent='복사할 수 없는 환경입니다. 내용을 직접 선택해 복사해 주세요.'}};
+
+pick(CASES[0]);
+window.claude?.use?.('sample').then(s=>{sample=s;render()}).catch(()=>{});
+}
+</script>
+</body>
+</html>
